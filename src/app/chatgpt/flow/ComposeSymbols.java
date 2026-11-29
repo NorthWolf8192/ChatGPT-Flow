@@ -189,6 +189,22 @@ final class ComposeSymbols {
             "v0v x0w", "wnd0 fy30", "yz6#invoke mjq#I", "zsa0 jse0", "om50 dk90",
             "c1c0#o up81#s", "xx91 j8a1", "io.sentry.compose.e io.sentry.compose.d", "nst jtv", "g780 otu0");
 
+    private static final Map<String, String> BUILD_2632815 = aliases(
+            "g5i0 dep0", "g5i0#C dep0#A", "a1q j7s", "k771 xbe1", "pib0 rai0",
+            "akf ehg", "yjf dhg", "f5i0 cep0", "b600 j660", "wjf bhg",
+            "ec60 bgc0", "qwj0 c9r0", "qwj0#R c9r0#Q", "ol2 c03", "ol2#s c03#q",
+            "ol2#o c03#n", "ew2 gb3", "sw2 tb3", "y6x yyz", "p550 c7b0",
+            "vox0 ab41", "x3t0#c nb21#q0", "isv0#a hsb1#n", "mut#f dfw#g", "cja0#x u7f1#u",
+            "o500 y560", "bl7#F lah1#L", "kha0#a0 imv#U", "qwj0#e1 c9r0#c1", "androidx.compose.ui.node.LayoutNode.N1 K1", "androidx.compose.ui.node.LayoutNode.o p",
+            "qod1#f dnn1#d", "qod1#d j4m#invoke", "xwa zcb", "ewj0 rep0", "p4b glu0",
+            "t0u rlw", "t0u#l rlw#m", "yd01 q871", "tpb0 mhi0", "ijn0 o1t0",
+            "j3c1 aoj1", "dt51 lyc1", "lqf0#J txg#y", "grf1#e c9n1#b", "x6z0 ax51",
+            "bu00 vu60", "au00 uu60", "au00#W0 uu60#W0", "au00#w1 uu60#v1", "vb6#z opg#x",
+            "p5y0 it41", "r5y0 kt41", "sz2#l ofd0#j", "yau uvw", "nt51 uyc1",
+            "ot51 vyc1", "xa01#f c571#f", "kfi0 hqp0", "fy91#f usw#d", "nbf1#c ren1#d",
+            "v0v rkw", "zsa0 lzf0", "om50 xea0", "c1c0#o j0e0#u", "xx91 o4c1",
+            "io.sentry.compose.e io.sentry.compose.d", "nst odw", "g780#invoke t52#invoke", "yz6#invoke luk1#h", "wnd0 x2o0");
+
     final int build;
     private final ClassLoader loader;
     private final Map<String, String> names;
@@ -200,6 +216,8 @@ final class ComposeSymbols {
     }
 
     static ComposeSymbols select(ClassLoader loader) throws ReflectiveOperationException {
+        ComposeSymbols build2632815 = new ComposeSymbols(loader, 2632815, BUILD_2632815);
+        if (build2632815.matches()) return build2632815;
         ComposeSymbols build2632129 = new ComposeSymbols(loader, 2632129, BUILD_2632129);
         if (build2632129.matches()) return build2632129;
         ComposeSymbols build2632128 = new ComposeSymbols(loader, 2632128, BUILD_2632128);
@@ -224,7 +242,7 @@ final class ComposeSymbols {
         if (build2630717.matches()) return build2630717;
         ComposeSymbols build2630718 = new ComposeSymbols(loader, 2630718, BUILD_2630718);
         if (build2630718.matches()) return build2630718;
-        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128 or 2632129");
+        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128, 2632129 or 2632815");
     }
 
     boolean usesSharedGradient() {
@@ -232,7 +250,11 @@ final class ComposeSymbols {
     }
 
     boolean uses321Signatures() {
-        return build == 2632100 || build == 2632116 || build == 2632128 || build == 2632129;
+        return build == 2632100 || build == 2632116 || build == 2632128 || build == 2632129 || uses328Signatures();
+    }
+
+    boolean uses328Signatures() {
+        return build == 2632815;
     }
 
     boolean hasAlias(String owner, String member) {
