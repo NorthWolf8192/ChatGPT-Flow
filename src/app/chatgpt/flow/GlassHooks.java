@@ -84,7 +84,7 @@ final class GlassHooks {
         nativeCanvas=field(wrapper,"a"); nativePaint=field(paint,"a");
         paintBlendMode=Paint.class.getMethod("getBlendMode");
         layout=field(coordinator,"u"); modifiers=symbols.field("androidx.compose.ui.node.LayoutNode","N1");
-        layoutOwner=field(layoutNode,"o");
+        layoutOwner=symbols.field("androidx.compose.ui.node.LayoutNode","o");
         parent=layoutNode.getDeclaredMethod("F"); parent.setAccessible(true);
         position=symbols.method("qwj0","R",long.class);position.setAccessible(true);
         nodeCoordinator=symbols.method("kha0","a0",symbols.type("y6x"),int.class);
@@ -407,13 +407,20 @@ final class GlassHooks {
                         symbols.type("om50"),function1,function0,modifier,composer,int.class);
         scope(settingsSearch,buildingSettingsSearch,true);
         scope(symbols.method("wnd0","invoke",Object.class,Object.class),buildingSettingsSearch,true);
-        scope(symbols.method("g780","invoke",Object.class,Object.class,Object.class,Object.class),buildingSettingsHeader,true);
-        if (symbols.build == 2631428 || symbols.build == 2631431 || symbols.build == 2631432 || symbols.uses321Signatures()) {
-            scope(symbols.method("yz6","invoke",Object.class,Object.class,Object.class,Object.class,
-                    Object.class),buildingSettingsHeader,true);
+        if (symbols.uses328Signatures()) {
+            // 328 moved the YouScreen header into a Function2 and its root into a
+            // static composable; the old Function4/Function5 wrappers no longer own it.
+            scope(symbols.method("g780","invoke",Object.class,Object.class),buildingSettingsHeader,true);
+            scope(symbols.method("yz6","invoke",modifier,composer,int.class),buildingSettingsHeader,true);
         } else {
-            scope(symbols.method("yz6","invoke",Object.class,Object.class,Object.class,Object.class),
-                    buildingSettingsHeader,true);
+            scope(symbols.method("g780","invoke",Object.class,Object.class,Object.class,Object.class),buildingSettingsHeader,true);
+            if (symbols.build == 2631428 || symbols.build == 2631431 || symbols.build == 2631432 || symbols.uses321Signatures()) {
+                scope(symbols.method("yz6","invoke",Object.class,Object.class,Object.class,Object.class,
+                        Object.class),buildingSettingsHeader,true);
+            } else {
+                scope(symbols.method("yz6","invoke",Object.class,Object.class,Object.class,Object.class),
+                        buildingSettingsHeader,true);
+            }
         }
         Method gradient=symbols.method("lqf0","J",modifier,scroll,int.class,long.class,boolean.class,composer,int.class);
         gradient.setAccessible(true);
@@ -479,7 +486,7 @@ final class GlassHooks {
             try{return chain.proceed();}
             finally{if(previous==null)buildingModeRow.remove();else buildingModeRow.set(previous);}
         });
-        boolean reorderedIndicator = symbols.uses321Signatures();
+        boolean reorderedIndicator = symbols.uses321Signatures() && !symbols.uses328Signatures();
         int rowModifier = reorderedIndicator ? 0 : 2;
         int selectionModifier = reorderedIndicator ? 1 : 3;
         int composerArgument = reorderedIndicator ? 2 : 1;
