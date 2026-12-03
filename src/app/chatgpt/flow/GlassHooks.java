@@ -103,7 +103,7 @@ final class GlassHooks {
             if(element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement")){
                 if(tagField==null)tagField=field(element.getClass(),"tag");
                 int role=GlassPolicy.kind((String)tagField.get(element));
-                if(role==GlassPolicy.NAVIGATION_BAR && !symbols.uses328Signatures())role=GlassPolicy.NONE;
+                if((role==GlassPolicy.NAVIGATION_BAR || role==GlassPolicy.COMPOSER_BACKING) && !symbols.uses328Signatures())role=GlassPolicy.NONE;
                 result=GlassPolicy.combine(result,role);
             }
             return result;
@@ -180,6 +180,7 @@ final class GlassHooks {
                                     if(!colored && alreadyInjected(c,rect))handled=true;
                                     else handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,rx,ry,p.getColor(),false);
                                     if(handled && shader)module.glassDiagnostic("Frosted shader panel drawn; role="+kind);
+                                    if(handled && kind==GlassPolicy.COMPOSER_BACKING)module.glassDiagnostic("Composer outer backing drawn");
                                 }
                             }
                         }
@@ -192,6 +193,10 @@ final class GlassHooks {
         sentry.setAccessible(true);
         module.glassHook(sentry,chain->{
             Object original=chain.proceed();String tag=(String)chain.getArg(1);
+            String scopedTag=GlassPolicy.composerTag(tag,Boolean.TRUE.equals(buildingConversationFooter.get()),symbols.uses328Signatures());
+            // Preserve the upstream root tag. The additional role belongs only to nodes
+            // constructed by the verified conversation-footer wrapper, never the page scaffold.
+            if(!java.util.Objects.equals(tag,scopedTag))return sentry.invoke(null,original,scopedTag);
             if(GlassPolicy.kind(tag)==GlassPolicy.NONE || GlassPolicy.kind(tag)==GlassPolicy.EXCLUDE
                     || "MainTabBar".equals(tag) && !symbols.uses328Signatures())return original;
             Object callback=tagCallbacks.get(original);
@@ -534,6 +539,19 @@ final class GlassHooks {
         });
         Method bottom=symbols.method("c1c0","o",modifier,scroll,long.class,boolean.class,boolean.class,
                 composer,int.class,int.class);
+        if(symbols.uses328Signatures()){
+            bottom.setAccessible(true);
+            module.glassHook(bottom,chain->{
+                Object result=chain.proceed();
+                // Also inspect the wrapper result. This does not depend on txg.y being
+                // observed as a separate call after ART optimization.
+                if(Boolean.TRUE.equals(buildingConversationFooter.get())){
+                    try{fold.invoke(result,0,collect);}
+                    catch(Throwable error){module.glassError("Cannot inspect composer bottom gradient",error);}
+                }
+                return result;
+            });
+        }
         module.glassDeopt(bottom);
     }
 
@@ -607,13 +625,24 @@ final class GlassHooks {
         reverse.setAccessible(true);startDistance.setAccessible(true);endDistance.setAccessible(true);
         module.glassHook(fade,chain->{
             Context c=current.get();
-            Object node=chain.getThisObject();boolean footer=footerGradients.owns(node),topOwner=topGradients.owns(node);
+            Object node=chain.getThisObject();
+            if(symbols.uses328Signatures() && module.glassCollecting() && (c==null || c.node!=node)){
+                try{
+                    // drawContent can nest while a parent context remains current. Resolve
+                    // ownership on the actual gradient node rather than that parent.
+                    c=new Context();c.node=node;c.coordinator=nodeCoordinator.invoke(null,node,4);
+                    Object params=drawParams.get(scopeDraw.get(chain.getArg(0)));long size=paramsSize.getLong(params);
+                    c.width=hi(size);c.height=lo(size);
+                }catch(Throwable error){module.glassError("Cannot resolve composer gradient node",error);return chain.proceed();}
+            }
+            boolean footer=footerGradients.owns(node),topOwner=topGradients.owns(node);
             boolean settings=settingsGradients.owns(node) || c!=null && inSettingsScope(c);
             boolean sidebar=sidebarGradients.owns(node);
             boolean top=topOwner && (settings || module.glassBottomScrimActive());
             if(footer || topOwner || settings || sidebar)track(node);
             if(module.glassCollecting() && (footer || top || settings || sidebar || c!=null && isChatBoundaryFade(c))){
                 if(c!=null)track(c.node);
+                if(symbols.uses328Signatures())module.glassDiagnostic("Composer scroll edge intercepted");
                 if((footer || top || settings || sidebar) && module.footerFrostedConfigured()){
                     try{
                         Object scope=chain.getArg(0);
@@ -641,6 +670,7 @@ final class GlassHooks {
             }
             return chain.proceed();
         });
+        module.glassDiagnostic("Composer scroll edge draw adapter installed for build "+symbols.build);
     }
 
     private boolean inSettingsScope(Context c)throws Exception{
