@@ -3,6 +3,21 @@ class GlassPolicyTest {
  static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
  static boolean fill(int k,float w,float h,float sw,float sh,int color){return GlassPolicy.eligible(k,w,h,sw,sh,1,color,false);}
  public static void main(String[] args){
+  ok(GlassPolicy.kind("ConversationBottomArea")==GlassPolicy.COMPOSER_BACKING && GlassPolicy.inject("ConversationBottomArea"),"Actual conversation bottom area gets a backing");
+  ok(GlassPolicy.composerContainerTag("ConversationBottomArea") && GlassPolicy.composerContainerTag("Composer"),"Runtime native container ancestry");
+  ok(!GlassPolicy.composerContainerTag("ConversationScreenContentScaffold"),"A whole page root does not identify composer fills");
+  ok(!GlassPolicy.composerContainerTag("MessageContent") && !GlassPolicy.composerContainerTag("CodeBlock"),"Message and code backgrounds remain outside composer matching");
+  ok(GlassPolicy.composerPaintRole(GlassPolicy.NONE),"Previously unclassified native backing can be inspected");
+  for(int role:new int[]{GlassPolicy.MENU,GlassPolicy.EXCLUDE,GlassPolicy.PLAIN_BUTTON,GlassPolicy.NAVIGATION_BAR,GlassPolicy.SELECTED_TAB})ok(!GlassPolicy.composerPaintRole(role),"Preserve protected role "+role);
+  ok(GlassPolicy.neutralBacking(0xff000000) && GlassPolicy.neutralBacking(0xffffffff),"Dark backing and light shader paint mask");
+  ok(!GlassPolicy.neutralBacking(0x80000000) && !GlassPolicy.neutralBacking(0xff1468e9),"Retain low-alpha and chromatic paints");
+  ok(GlassPolicy.bottomPanel(0,720,360,780,360,800,1),"Full-width backing near the composer");
+  ok(GlassPolicy.bottomPanel(0,1440,720,1560,720,1600,2),"Density-scaled backing");
+  ok(!GlassPolicy.bottomPanel(20,720,100,780,360,800,1),"Ignore button-sized background");
+  ok(!GlassPolicy.bottomPanel(0,100,360,160,360,800,1),"Ignore top app bar");
+  ok(!GlassPolicy.bottomPanel(0,0,360,800,360,800,1),"Ignore full-screen layers");
+  ok(!GlassPolicy.bottomPanel(0,720,360,720.5f,360,800,1),"Ignore subpixel dividers");
+  ok(!GlassPolicy.bottomPanel(0,720,360,780,Float.NaN,800,1),"Reject invalid viewport");
   ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",true,true).equals("FlowComposerOuterSurface"),"Only the footer wrapper gets the new backing role");
   ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",false,true).equals("ConversationScreenContentScaffold"),"Main page root remains unchanged");
   ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",true,false).equals("ConversationScreenContentScaffold"),"Older build tags remain unchanged");
