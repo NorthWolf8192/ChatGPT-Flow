@@ -272,6 +272,7 @@ final class GlassHooks {
         });
         module.glassHook(fade,chain->{
             Object result=chain.proceed();
+            module.glassDiagnostic("Navigation fade factory observed; hostScope="+Boolean.TRUE.equals(buildingNavigationHost.get()));
             if(Boolean.TRUE.equals(buildingNavigationHost.get())){
                 java.util.Set<Object> before=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 java.util.Set<Object> after=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -286,14 +287,39 @@ final class GlassHooks {
         module.glassHook(element.getDeclaredMethod("update",symbols.type("f5i0")),chain->{
             navigationGradients.bind(chain.getThisObject(),chain.getArg(0));return chain.proceed();
         });
+        Class<?> builder=symbols.type("flowNavigationFadeBuilder");
+        Field callback=field(node,"r"),variant=field(builder,"a");
+        Object inspectHost=Proxy.newProxyInstance(loader,new Class<?>[]{symbols.type("kotlin.jvm.functions.Function2")},(proxy,m,args)->{
+            if(m.getDeclaringClass()==Object.class)return objectMethod(proxy,m,args);
+            Object e=args[1];
+            if(!e.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return args[0];
+            if(tagField==null)tagField=field(e.getClass(),"tag");
+            return Boolean.TRUE.equals(args[0]) || "MainTabBarHost".equals(tagField.get(e));
+        });
         Method draw=node.getDeclaredMethod("W0",symbols.type("pib0"));draw.setAccessible(true);
         Method content=symbols.type("pib0").getDeclaredMethod("a");content.setAccessible(true);
         module.glassHook(draw,chain->{
-            if(navigationGradients.owns(chain.getThisObject()) && module.glassCollecting()){
-                track(chain.getThisObject());content.invoke(chain.getArg(0));return null;
+            Object drawNode=chain.getThisObject();
+            boolean registered=navigationGradients.owns(drawNode),exact=false;
+            if(module.glassCollecting()){
+                Object originalCallback=callback.get(drawNode);
+                if(originalCallback!=null && originalCallback.getClass()==builder && variant.getByte(originalCallback)==0){
+                    Object cursor=layout.get(nodeCoordinator.invoke(null,drawNode,4));
+                    for(int i=0;i<32 && cursor!=null;i++){
+                        if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectHost))){exact=true;break;}
+                        cursor=parent.invoke(cursor);
+                    }
+                }
+                if(originalCallback!=null && originalCallback.getClass()==builder && variant.getByte(originalCallback)==0 && !exact)
+                    module.glassDiagnostic("Navigation fade callback observed without MainTabBarHost ancestor");
+                if(registered || exact){
+                    module.glassDiagnostic("Navigation cached mask intercepted; registered="+registered+", exact="+exact);
+                    track(drawNode);content.invoke(chain.getArg(0));return null;
+                }
             }
             return chain.proceed();
         });
+        module.glassDiagnostic("Navigation cached mask draw adapter installed for build "+symbols.build);
         for(String[] entry:new String[][]{{"flowHomeContent","compose"},{"flowHomeKeyboard","invoke"},
                 {"flowInputPanelHost","compose"},{"flowInputPanel","compose"}}){
             for(Method m:symbols.methodOwner(entry[0],entry[1]).getDeclaredMethods())
