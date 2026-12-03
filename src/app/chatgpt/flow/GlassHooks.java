@@ -193,10 +193,7 @@ final class GlassHooks {
         sentry.setAccessible(true);
         module.glassHook(sentry,chain->{
             Object original=chain.proceed();String tag=(String)chain.getArg(1);
-            String scopedTag=GlassPolicy.composerTag(tag,Boolean.TRUE.equals(buildingConversationFooter.get()),symbols.uses328Signatures());
-            // Preserve the upstream root tag. The additional role belongs only to nodes
-            // constructed by the verified conversation-footer wrapper, never the page scaffold.
-            if(!java.util.Objects.equals(tag,scopedTag))return sentry.invoke(null,original,scopedTag);
+
             if(GlassPolicy.kind(tag)==GlassPolicy.NONE || GlassPolicy.kind(tag)==GlassPolicy.EXCLUDE
                     || "MainTabBar".equals(tag) && !symbols.uses328Signatures())return original;
             Object callback=tagCallbacks.get(original);
@@ -553,6 +550,23 @@ final class GlassHooks {
             });
         }
         module.glassDeopt(bottom);
+        if(symbols.uses328Signatures()){
+            Method backing=symbols.method("flowComposerFooterTag","apply",symbols.type("p550"),boolean.class,
+                    symbols.type("flowEmptyModifier"),String.class,modifier);
+            backing.setAccessible(true);
+            module.glassHook(backing,chain->{
+                Object result=chain.proceed();
+                String tag=(String)chain.getArg(3);
+                String scoped=GlassPolicy.composerTag(tag,Boolean.TRUE.equals(buildingConversationFooter.get()),true);
+                if(java.util.Objects.equals(tag,scoped))return result;
+                // Match the verified native backing wrapper itself, even when its
+                // internal Sentry-tag helper has been inlined. Keep the original tag.
+                Method tagger=symbols.method("io.sentry.compose.e","a",modifier,String.class);
+                tagger.setAccessible(true);
+                return tagger.invoke(null,result,scoped);
+            });
+            module.glassDiagnostic("Composer outer backing adapter installed for build "+symbols.build);
+        }
     }
 
     private <T> void scope(Method method,ThreadLocal<T> state,T value){
