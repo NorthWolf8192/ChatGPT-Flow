@@ -9,7 +9,7 @@ public final class GlassPolicy {
         if(tag.equals("FlowModeSelectionIndicator"))return SELECTED_TAB;
         if(tag.equals("MainTabBarHost") || tag.equals("ComposerInputPanelHost"))return NAVIGATION_HOST;
         if(tag.equals("MainTabBar"))return NAVIGATION_BAR;
-        if(tag.equals("FlowComposerOuterSurface"))return COMPOSER_BACKING;
+        if(tag.equals("FlowComposerOuterSurface") || tag.equals("ConversationBottomArea"))return COMPOSER_BACKING;
         if(composerButton(tag))return PLAIN_BUTTON;
         if(tag.contains("Scrim") || tag.contains("CursorHandle") || tag.contains("SelectionHandle"))return EXCLUDE;
         if (menuTag(tag)) return MENU;
@@ -58,7 +58,7 @@ public final class GlassPolicy {
         return kind==SELECTED_TAB && width>=48*density && width<=220*density && height>=28*density && height<=64*density;
     }
     public static boolean inject(String tag) {
-        return "FlowSidebarMaterialSurface".equals(tag) || "MainTabBar".equals(tag);
+        return "FlowSidebarMaterialSurface".equals(tag) || "MainTabBar".equals(tag) || "ConversationBottomArea".equals(tag);
     }
     public static boolean chatRootTag(String tag){
         return "ConversationScreenContentScaffold".equals(tag)
@@ -96,6 +96,29 @@ public final class GlassPolicy {
     public static int ancestorRole(int role,boolean ownNode){
         // The host wraps the entire tab subtree. Its material must not reach cards or icons.
         return (role==NAVIGATION_HOST || role==NAVIGATION_BAR || role==COMPOSER_BACKING) && !ownNode ? NONE : role;
+    }
+    public static boolean composerContainerTag(String tag){
+        return "ConversationBottomArea".equals(tag) || "Composer".equals(tag)
+                || "ComposerLayout".equals(tag) || "ComposerInputPanelHost".equals(tag)
+                || "FlowComposerOuterSurface".equals(tag);
+    }
+    public static boolean composerPaintRole(int role){
+        return role==NONE || role==INPUT || role==COMPOSER_BACKING || role==NAVIGATION_HOST;
+    }
+    public static boolean neutralBacking(int color){
+        int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
+        int max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b));
+        return (color>>>24)>=160 && max-min<=24 && (max<=96 || min>=192);
+    }
+    public static boolean bottomPanel(float left,float top,float right,float bottom,
+                                      float viewportWidth,float viewportHeight,float density){
+        if(density<=0 || !Float.isFinite(left) || !Float.isFinite(top) || !Float.isFinite(right)
+                || !Float.isFinite(bottom) || !Float.isFinite(viewportWidth) || !Float.isFinite(viewportHeight))return false;
+        float w=right-left,h=bottom-top;
+        return viewportWidth>=180*density && viewportHeight>0
+                && w>=viewportWidth*.9f && w<=viewportWidth*1.08f && h>=density && h<=220*density
+                && left>=-8*density && right<=viewportWidth+8*density
+                && top>=viewportHeight-260*density && bottom<=viewportHeight+24*density;
     }
     public static boolean composerBacking(float w,float h,float sw,float sh,float density){
         return density>0 && Float.isFinite(w) && Float.isFinite(h)

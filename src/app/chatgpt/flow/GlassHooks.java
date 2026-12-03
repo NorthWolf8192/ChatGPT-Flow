@@ -44,7 +44,7 @@ final class GlassHooks {
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
     private final Method parent,position,nodeCoordinator,fold,invalidate,paintBlendMode;
-    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectSettingsScope,unit;
+    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectSettingsScope,inspectComposerContainer,inspectLayoutTags,unit;
     private final Class<?> function1;
     private Field tagField;
     private FlowRenderer backdrop;
@@ -52,6 +52,7 @@ final class GlassHooks {
     private int base=0xff212121;
     private long frameTime,homeSceneFrame=Long.MIN_VALUE;
     private boolean homeSceneAttached;
+    private final java.util.Set<String> bottomPaintProbes=new java.util.HashSet<>();
     private final Map<PopupWindow,NativePopup> popups=new WeakHashMap<>();
 
     private static final class NativePopup {
@@ -72,6 +73,7 @@ final class GlassHooks {
         int kind=-1;
         Context previous;
         RectF injected;
+        String composerContainer;
     }
     GlassHooks(FlowModule module,ClassLoader loader,ComposeSymbols symbols) throws Exception {
         this.module=module;this.loader=loader;this.symbols=symbols;
@@ -133,6 +135,25 @@ final class GlassHooks {
             return GlassPolicy.settingsTag((String)tagField.get(element));
         });
 
+        inspectComposerContainer=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
+            if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
+            if(!"".equals(args[0]))return args[0];
+            Object e=args[1];
+            if(!e.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return "";
+            if(tagField==null)tagField=field(e.getClass(),"tag");
+            String tag=(String)tagField.get(e);
+            return GlassPolicy.composerContainerTag(tag)?tag:"";
+        });
+        inspectLayoutTags=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
+            if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
+            String found=(String)args[0];Object e=args[1];
+            if(found.length()>120 || !e.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return found;
+            if(tagField==null)tagField=field(e.getClass(),"tag");
+            String tag=(String)tagField.get(e);
+            if(tag==null || !tag.matches("[A-Za-z][A-Za-z0-9_]{0,80}"))return found;
+            return found.isEmpty()?tag:found+","+tag;
+        });
+
         Method draw=bridge.getDeclaredMethod("b",symbols.type("wjf"),long.class,coordinator,
                 symbols.type("b600"),symbols.type("ec60"));draw.setAccessible(true);
         module.glassHook(draw,chain->{
@@ -166,10 +187,12 @@ final class GlassHooks {
                         }
                         Paint p=(Paint)nativePaint.get(paintObject);
                         int kind=kind(c);
+                        boolean eligible=GlassPolicy.eligible(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity(),p.getColor(),Palette.isDark(base));
+                        boolean container=!eligible && composerContainerFill(c,rect,p);
                         boolean shader=p.getShader()!=null && symbols.uses328Signatures()
-                                && GlassPolicy.shaderPanel(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity());
+                                && (container || GlassPolicy.shaderPanel(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity()));
                         if(isSurfaceFill(p,shader)){
-                            if(GlassPolicy.eligible(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity(),p.getColor(),Palette.isDark(base))){
+                            if(eligible || container){
                                 track(c.node);
                                 ensureBackdrop(c);
                                 if(ready(kind)){
@@ -181,6 +204,7 @@ final class GlassHooks {
                                     else handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,rx,ry,p.getColor(),false);
                                     if(handled && shader)module.glassDiagnostic("Frosted shader panel drawn; role="+kind);
                                     if(handled && kind==GlassPolicy.COMPOSER_BACKING)module.glassDiagnostic("Composer outer backing drawn");
+                                    if(handled && container)module.glassDiagnostic("Composer container fill replaced; ancestor="+c.composerContainer);
                                 }
                             }
                         }
@@ -195,7 +219,7 @@ final class GlassHooks {
             Object original=chain.proceed();String tag=(String)chain.getArg(1);
 
             if(GlassPolicy.kind(tag)==GlassPolicy.NONE || GlassPolicy.kind(tag)==GlassPolicy.EXCLUDE
-                    || "MainTabBar".equals(tag) && !symbols.uses328Signatures())return original;
+                    || ("MainTabBar".equals(tag) || GlassPolicy.kind(tag)==GlassPolicy.COMPOSER_BACKING) && !symbols.uses328Signatures())return original;
             Object callback=tagCallbacks.get(original);
             if(callback==null){
             callback=Proxy.newProxyInstance(loader,new Class<?>[]{function1},(proxy,method,args)->{
@@ -211,12 +235,15 @@ final class GlassHooks {
                             float w=hi(size),h=lo(size),d=module.glassDensity();
                             boolean bar="MainTabBar".equals(tag) && symbols.uses328Signatures()
                                     && GlassPolicy.navigationBarSurface(w,h,w,h,d);
-                            if(bar || "FlowSidebarMaterialSurface".equals(tag) && GlassPolicy.sidebarSurface(w,h,d)){
+                            boolean composer="ConversationBottomArea".equals(tag) && symbols.uses328Signatures() && kind(c)==GlassPolicy.COMPOSER_BACKING
+                                    && GlassPolicy.composerBacking(w,h,w,h,d);
+                            if(bar || composer || "FlowSidebarMaterialSurface".equals(tag) && GlassPolicy.sidebarSurface(w,h,d)){
                                 locate(c);RectF rect=new RectF(0,0,w,h);
                                 Canvas canvas=canvas(scope);
                                 if(!alreadyInjected(c,rect) && drawSurface(c,canvas,rect,0,0,Palette.isDark(base)?0xff212121:0xffffffff,false)){
                                     c.injected=new RectF(c.x+rect.left,c.y+rect.top,c.x+rect.right,c.y+rect.bottom);
                                     if(bar)module.glassDiagnostic("Bottom navigation frosted backing drawn");
+                                    if(composer)module.glassDiagnostic("Composer container backing drawn");
                                 }
                             }
                         }
@@ -333,7 +360,7 @@ final class GlassHooks {
         });
         module.glassDiagnostic("Navigation cached mask draw adapter installed for build "+symbols.build);
         for(String[] entry:new String[][]{{"flowHomeContent","compose"},{"flowHomeKeyboard","invoke"},
-                {"flowInputPanelHost","compose"},{"flowInputPanel","compose"},{"flowNavigationBar","compose"}}){
+                {"flowInputPanelHost","compose"},{"flowInputPanel","compose"},{"flowNavigationBar","compose"},{"flowConversationBottom","compose"}}){
             for(Method m:symbols.methodOwner(entry[0],entry[1]).getDeclaredMethods())
                 if(m.getName().equals(symbols.methodName(entry[0],entry[1])))module.glassDeopt(m);
         }
@@ -728,27 +755,64 @@ final class GlassHooks {
             boolean handled=false;
             try{
                 Context c=current.get();
-                if(c!=null && module.glassConfigured() && (kind(c)==GlassPolicy.MENU || kind(c)==GlassPolicy.INPUT)){
+                if(c!=null && module.glassConfigured() && (symbols.uses328Signatures() || kind(c)==GlassPolicy.MENU || kind(c)==GlassPolicy.INPUT)){
+                    int role=kind(c);
                     Path path=(Path)nativePath.get(chain.getArg(0));
                     Paint p=(Paint)nativePaint.get(chain.getArg(1));
                     RectF rect=new RectF();path.computeBounds(rect,true);
                     float density=module.glassDensity();
                     // Handle resized composer outlines as well as drawer panels; keep icon and text paths intact.
+                    boolean eligible=GlassPolicy.panelPathEligible(role,rect.width(),rect.height(),c.width,c.height,density,p.getColor(),Palette.isDark(base));
+                    boolean container=!eligible && composerContainerFill(c,rect,p);
                     boolean shader=symbols.uses328Signatures() && p.getShader()!=null
-                            && GlassPolicy.shaderPanel(c.kind,rect.width(),rect.height(),c.width,c.height,density);
-                    if(isSurfaceFill(p,shader) && !path.isInverseFillType()
-                            && Boolean.TRUE.equals(convex.invoke(path))
-                            && GlassPolicy.panelPathEligible(c.kind,rect.width(),rect.height(),c.width,c.height,density,p.getColor(),Palette.isDark(base))){
+                            && (container || GlassPolicy.shaderPanel(role,rect.width(),rect.height(),c.width,c.height,density));
+                    if((eligible || container) && isSurfaceFill(p,shader) && !path.isInverseFillType()
+                            && Boolean.TRUE.equals(convex.invoke(path))){
                         track(c.node);ensureBackdrop(c);
                         if(ready(c.kind)){
                             locate(c);
                             handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,0,0,p.getColor(),false,path);
+                            if(handled && container)module.glassDiagnostic("Composer container path replaced; ancestor="+c.composerContainer);
                         }
                     }
                 }
             }catch(Throwable error){module.glassError("Cannot draw shaped sidebar material",error);}
             return handled?null:chain.proceed();
         });
+    }
+
+    private boolean composerContainerFill(Context c,RectF rect,Paint paint)throws Exception{
+        if(!symbols.uses328Signatures() || !GlassPolicy.composerPaintRole(kind(c))
+                || !GlassPolicy.neutralBacking(paint.getColor()) || !isSurfaceFill(paint,true)
+                || (paint.getShader()!=null && !(paint.getShader() instanceof android.graphics.LinearGradient)))return false;
+        float d=module.glassDensity();
+        // Reject tiny controls before reflecting over any layout ancestry.
+        if(rect.width()<180*d || rect.height()<d || rect.height()>220*d)return false;
+        ensureBackdrop(c);if(!ready(c.kind))return false;locate(c);
+        if(!GlassPolicy.bottomPanel(c.x+rect.left,c.y+rect.top,c.x+rect.right,c.y+rect.bottom,viewportWidth,viewportHeight,d))return false;
+        if(c.composerContainer==null){
+            c.composerContainer="";Object cursor=layout.get(c.coordinator);
+            for(int i=0;i<32 && cursor!=null;i++){
+                String tag=(String)fold.invoke(modifiers.get(cursor),"",inspectComposerContainer);
+                if(!tag.isEmpty()){c.composerContainer=tag;break;}
+                cursor=parent.invoke(cursor);
+            }
+        }
+        if(!c.composerContainer.isEmpty())return true;
+        if(bottomPaintProbes.size()<6){
+            StringBuilder tags=new StringBuilder();Object cursor=layout.get(c.coordinator);
+            for(int i=0;i<12 && cursor!=null && tags.length()<280;i++){
+                String found=(String)fold.invoke(modifiers.get(cursor),"",inspectLayoutTags);
+                if(!found.isEmpty()){if(tags.length()>0)tags.append("/");tags.append(found);}
+                cursor=parent.invoke(cursor);
+            }
+            String signature=tags.length()==0?"untagged":tags.toString();
+            if(bottomPaintProbes.add(signature))module.glassDiagnostic("Unmatched bottom backing; tags="+signature
+                    +"; node="+c.node.getClass().getName()+"; bounds="+Math.round(c.x+rect.left)+","+Math.round(c.y+rect.top)
+                    +","+Math.round(c.x+rect.right)+","+Math.round(c.y+rect.bottom)
+                    +"; shader="+(paint.getShader()==null?"none":paint.getShader().getClass().getSimpleName()));
+        }
+        return false;
     }
 
     private boolean isSurfaceFill(Paint paint,boolean allowShader)throws Exception{
