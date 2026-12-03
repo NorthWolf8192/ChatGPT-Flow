@@ -102,7 +102,9 @@ final class GlassHooks {
             int result=(Integer)args[0];Object element=args[1];
             if(element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement")){
                 if(tagField==null)tagField=field(element.getClass(),"tag");
-                result=GlassPolicy.combine(result,GlassPolicy.kind((String)tagField.get(element)));
+                int role=GlassPolicy.kind((String)tagField.get(element));
+                if(role==GlassPolicy.NAVIGATION_BAR && !symbols.uses328Signatures())role=GlassPolicy.NONE;
+                result=GlassPolicy.combine(result,role);
             }
             return result;
         });
@@ -163,8 +165,10 @@ final class GlassHooks {
                             paintObject=chain.getArg(m.equals(round)?6:4);
                         }
                         Paint p=(Paint)nativePaint.get(paintObject);
-                        if(isSolidFill(p)){
-                            int kind=kind(c);
+                        int kind=kind(c);
+                        boolean shader=p.getShader()!=null && symbols.uses328Signatures()
+                                && GlassPolicy.shaderPanel(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity());
+                        if(isSurfaceFill(p,shader)){
                             if(GlassPolicy.eligible(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity(),p.getColor(),Palette.isDark(base))){
                                 track(c.node);
                                 ensureBackdrop(c);
@@ -175,6 +179,7 @@ final class GlassHooks {
                                     boolean colored=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))>65;
                                     if(!colored && alreadyInjected(c,rect))handled=true;
                                     else handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,rx,ry,p.getColor(),false);
+                                    if(handled && shader)module.glassDiagnostic("Frosted shader panel drawn; role="+kind);
                                 }
                             }
                         }
@@ -187,7 +192,8 @@ final class GlassHooks {
         sentry.setAccessible(true);
         module.glassHook(sentry,chain->{
             Object original=chain.proceed();String tag=(String)chain.getArg(1);
-            if(GlassPolicy.kind(tag)==GlassPolicy.NONE || GlassPolicy.kind(tag)==GlassPolicy.EXCLUDE)return original;
+            if(GlassPolicy.kind(tag)==GlassPolicy.NONE || GlassPolicy.kind(tag)==GlassPolicy.EXCLUDE
+                    || "MainTabBar".equals(tag) && !symbols.uses328Signatures())return original;
             Object callback=tagCallbacks.get(original);
             if(callback==null){
             callback=Proxy.newProxyInstance(loader,new Class<?>[]{function1},(proxy,method,args)->{
@@ -201,11 +207,15 @@ final class GlassHooks {
                         if(c!=null && ready(kind(c)) && kind(c)!=GlassPolicy.VOICE){
                             Object params=drawParams.get(scopeDraw.get(scope));long size=paramsSize.getLong(params);
                             float w=hi(size),h=lo(size),d=module.glassDensity();
-                            if(GlassPolicy.sidebarSurface(w,h,d)){
+                            boolean bar="MainTabBar".equals(tag) && symbols.uses328Signatures()
+                                    && GlassPolicy.navigationBarSurface(w,h,w,h,d);
+                            if(bar || "FlowSidebarMaterialSurface".equals(tag) && GlassPolicy.sidebarSurface(w,h,d)){
                                 locate(c);RectF rect=new RectF(0,0,w,h);
                                 Canvas canvas=canvas(scope);
-                                if(!alreadyInjected(c,rect) && drawSurface(c,canvas,rect,0,0,Palette.isDark(base)?0xff212121:0xffffffff,false))
+                                if(!alreadyInjected(c,rect) && drawSurface(c,canvas,rect,0,0,Palette.isDark(base)?0xff212121:0xffffffff,false)){
                                     c.injected=new RectF(c.x+rect.left,c.y+rect.top,c.x+rect.right,c.y+rect.bottom);
+                                    if(bar)module.glassDiagnostic("Bottom navigation frosted backing drawn");
+                                }
                             }
                         }
                     }
@@ -321,7 +331,7 @@ final class GlassHooks {
         });
         module.glassDiagnostic("Navigation cached mask draw adapter installed for build "+symbols.build);
         for(String[] entry:new String[][]{{"flowHomeContent","compose"},{"flowHomeKeyboard","invoke"},
-                {"flowInputPanelHost","compose"},{"flowInputPanel","compose"}}){
+                {"flowInputPanelHost","compose"},{"flowInputPanel","compose"},{"flowNavigationBar","compose"}}){
             for(Method m:symbols.methodOwner(entry[0],entry[1]).getDeclaredMethods())
                 if(m.getName().equals(symbols.methodName(entry[0],entry[1])))module.glassDeopt(m);
         }
@@ -680,7 +690,9 @@ final class GlassHooks {
                     RectF rect=new RectF();path.computeBounds(rect,true);
                     float density=module.glassDensity();
                     // Handle resized composer outlines as well as drawer panels; keep icon and text paths intact.
-                    if(isSolidFill(p) && !path.isInverseFillType()
+                    boolean shader=symbols.uses328Signatures() && p.getShader()!=null
+                            && GlassPolicy.shaderPanel(c.kind,rect.width(),rect.height(),c.width,c.height,density);
+                    if(isSurfaceFill(p,shader) && !path.isInverseFillType()
                             && Boolean.TRUE.equals(convex.invoke(path))
                             && GlassPolicy.panelPathEligible(c.kind,rect.width(),rect.height(),c.width,c.height,density,p.getColor(),Palette.isDark(base))){
                         track(c.node);ensureBackdrop(c);
@@ -695,8 +707,8 @@ final class GlassHooks {
         });
     }
 
-    private boolean isSolidFill(Paint paint)throws Exception{
-        if(paint.getStyle()!=Paint.Style.FILL || paint.getShader()!=null || paint.getColorFilter()!=null)return false;
+    private boolean isSurfaceFill(Paint paint,boolean allowShader)throws Exception{
+        if(paint.getStyle()!=Paint.Style.FILL || (!allowShader && paint.getShader()!=null) || paint.getColorFilter()!=null)return false;
         // Blend passes can erase, mask or reveal content even when their paint color looks like a background.
         if(paint.getXfermode()==null)return true;
         Object mode=paintBlendMode.invoke(paint);
