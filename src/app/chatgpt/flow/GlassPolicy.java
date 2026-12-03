@@ -2,11 +2,12 @@ package app.chatgpt.flow;
 
 /** Targets the chat chrome, leaving message bodies and tiny icon primitives alone. */
 public final class GlassPolicy {
-    public static final int NONE=0, BUTTON=1, SWITCH=2, INPUT=3, VOICE=4, MENU=5, EXCLUDE=6, SELECTED_TAB=7, PLAIN_BUTTON=8;
+    public static final int NONE=0, BUTTON=1, SWITCH=2, INPUT=3, VOICE=4, MENU=5, EXCLUDE=6, SELECTED_TAB=7, PLAIN_BUTTON=8, NAVIGATION_HOST=9;
     private GlassPolicy() {}
     public static int kind(String tag) {
         if (tag == null) return NONE;
         if(tag.equals("FlowModeSelectionIndicator"))return SELECTED_TAB;
+        if(tag.equals("MainTabBarHost"))return NAVIGATION_HOST;
         if(composerButton(tag))return PLAIN_BUTTON;
         if(tag.contains("Scrim") || tag.contains("CursorHandle") || tag.contains("SelectionHandle"))return EXCLUDE;
         if (menuTag(tag)) return MENU;
@@ -77,8 +78,18 @@ public final class GlassPolicy {
         return container
                 && eligible(kind,width,height,scopeWidth,scopeHeight,density,color,dark);
     }
+    public static int ancestorRole(int role,boolean ownNode){
+        // The host wraps the entire tab subtree. Its material must not reach cards or icons.
+        return role==NAVIGATION_HOST && !ownNode ? NONE : role;
+    }
+    public static boolean navigationSurface(float w,float h,float sw,float sh,float density,int color){
+        return density>0 && Float.isFinite(w) && Float.isFinite(h)
+                && w>=180*density && h>=28*density && w<=680*density && h<=1600*density
+                && w>=sw*.9f && h>=sh*.9f && (color>>>24)>=160;
+    }
     public static boolean eligible(int kind, float width, float height, float scopeWidth,
                                    float scopeHeight, float density, int color, boolean dark) {
+        if(kind==NAVIGATION_HOST)return navigationSurface(width,height,scopeWidth,scopeHeight,density,color);
         if (kind==NONE || kind==EXCLUDE || kind==PLAIN_BUTTON || density<=0 || !Float.isFinite(width) || !Float.isFinite(height)) return false;
         if (width<28*density || height<28*density || height>(kind==MENU?1500:kind==INPUT?1200:240)*density) return false;
         float coverage=kind==SWITCH?.25f:.68f;
