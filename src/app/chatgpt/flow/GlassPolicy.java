@@ -2,13 +2,14 @@ package app.chatgpt.flow;
 
 /** Targets the chat chrome, leaving message bodies and tiny icon primitives alone. */
 public final class GlassPolicy {
-    public static final int NONE=0, BUTTON=1, SWITCH=2, INPUT=3, VOICE=4, MENU=5, EXCLUDE=6, SELECTED_TAB=7, PLAIN_BUTTON=8, NAVIGATION_HOST=9, NAVIGATION_BAR=10;
+    public static final int NONE=0, BUTTON=1, SWITCH=2, INPUT=3, VOICE=4, MENU=5, EXCLUDE=6, SELECTED_TAB=7, PLAIN_BUTTON=8, NAVIGATION_HOST=9, NAVIGATION_BAR=10, COMPOSER_BACKING=11;
     private GlassPolicy() {}
     public static int kind(String tag) {
         if (tag == null) return NONE;
         if(tag.equals("FlowModeSelectionIndicator"))return SELECTED_TAB;
         if(tag.equals("MainTabBarHost") || tag.equals("ComposerInputPanelHost"))return NAVIGATION_HOST;
         if(tag.equals("MainTabBar"))return NAVIGATION_BAR;
+        if(tag.equals("FlowComposerOuterSurface"))return COMPOSER_BACKING;
         if(composerButton(tag))return PLAIN_BUTTON;
         if(tag.contains("Scrim") || tag.contains("CursorHandle") || tag.contains("SelectionHandle"))return EXCLUDE;
         if (menuTag(tag)) return MENU;
@@ -27,6 +28,10 @@ public final class GlassPolicy {
                 || tag.equals("ComposerAttachmentsButton") || tag.equals("ComposerAttachmentsButtonImpl")
                 || tag.equals("ComposerDictationButton") || tag.equals("ComposerActionButton")) return BUTTON;
         return NONE;
+    }
+    public static String composerTag(String tag,boolean insideFooter,boolean modern){
+        return modern && insideFooter && "ConversationScreenContentScaffold".equals(tag)
+                ? "FlowComposerOuterSurface" : tag;
     }
     public static int combine(int current, int parent) {
         if(current==EXCLUDE || parent==EXCLUDE)return EXCLUDE;
@@ -90,7 +95,12 @@ public final class GlassPolicy {
     }
     public static int ancestorRole(int role,boolean ownNode){
         // The host wraps the entire tab subtree. Its material must not reach cards or icons.
-        return (role==NAVIGATION_HOST || role==NAVIGATION_BAR) && !ownNode ? NONE : role;
+        return (role==NAVIGATION_HOST || role==NAVIGATION_BAR || role==COMPOSER_BACKING) && !ownNode ? NONE : role;
+    }
+    public static boolean composerBacking(float w,float h,float sw,float sh,float density){
+        return density>0 && Float.isFinite(w) && Float.isFinite(h)
+                && w>=180*density && w<=680*density && h>=density && h<=600*density
+                && w>=sw*.9f && (h>=sh*.9f || h<=24*density);
     }
     public static boolean navigationBarSurface(float w,float h,float sw,float sh,float density){
         return density>0 && Float.isFinite(w) && Float.isFinite(h)
@@ -99,6 +109,7 @@ public final class GlassPolicy {
     }
     /** A shader is a panel paint only in an exact bar or a full-size composer background. */
     public static boolean shaderPanel(int role,float w,float h,float sw,float sh,float density){
+        if(role==COMPOSER_BACKING)return composerBacking(w,h,sw,sh,density);
         if(role==NAVIGATION_BAR)return navigationBarSurface(w,h,sw,sh,density);
         return role==INPUT && density>0 && w>=140*density && h>=44*density
                 && w<=680*density && h<=1200*density && w>=sw*.9f && h>=sh*.9f;
@@ -110,6 +121,7 @@ public final class GlassPolicy {
     }
     public static boolean eligible(int kind, float width, float height, float scopeWidth,
                                    float scopeHeight, float density, int color, boolean dark) {
+        if(kind==COMPOSER_BACKING)return composerBacking(width,height,scopeWidth,scopeHeight,density) && (color>>>24)>=160;
         if(kind==NAVIGATION_BAR)return navigationBarSurface(width,height,scopeWidth,scopeHeight,density) && (color>>>24)>=20;
         if(kind==NAVIGATION_HOST)return navigationSurface(width,height,scopeWidth,scopeHeight,density,color);
         if (kind==NONE || kind==EXCLUDE || kind==PLAIN_BUTTON || density<=0 || !Float.isFinite(width) || !Float.isFinite(height)) return false;

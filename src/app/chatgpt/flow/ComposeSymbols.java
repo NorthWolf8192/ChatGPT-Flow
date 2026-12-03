@@ -208,7 +208,8 @@ final class ComposeSymbols {
             "flowNavigationBackground#compose rhm0#a", "flowNavigationBar#compose cim0#c",
             "flowNavigationFadeElement n660", "flowNavigationFadeNode wpc", "flowNavigationFadeBuilder k8b",
             "flowHomeContent#compose sg0#t", "flowHomeKeyboard#invoke rol#invoke",
-            "flowInputPanelHost#compose wln1#a", "flowInputPanel#compose t53#u");
+            "flowInputPanelHost#compose wln1#a", "flowInputPanel#compose t53#u",
+            "flowComposerFooterTag#apply lai0#f", "flowEmptyModifier aep0");
 
     final int build;
     private final ClassLoader loader;

@@ -3,6 +3,21 @@ class GlassPolicyTest {
  static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
  static boolean fill(int k,float w,float h,float sw,float sh,int color){return GlassPolicy.eligible(k,w,h,sw,sh,1,color,false);}
  public static void main(String[] args){
+  ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",true,true).equals("FlowComposerOuterSurface"),"Only the footer wrapper gets the new backing role");
+  ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",false,true).equals("ConversationScreenContentScaffold"),"Main page root remains unchanged");
+  ok(GlassPolicy.composerTag("ConversationScreenContentScaffold",true,false).equals("ConversationScreenContentScaffold"),"Older build tags remain unchanged");
+  ok(GlassPolicy.composerTag("MainTabBar",true,true).equals("MainTabBar"),"Keep the already fixed bottom bar");
+  ok(GlassPolicy.composerTag("DialogScrim",true,true).equals("DialogScrim"),"Do not retag arbitrary scrims");
+  ok(GlassPolicy.kind("FlowComposerOuterSurface")==GlassPolicy.COMPOSER_BACKING,"Own-node composer backing role");
+  ok(GlassPolicy.ancestorRole(GlassPolicy.COMPOSER_BACKING,false)==GlassPolicy.NONE,"No inherited recoloring of input content");
+  ok(fill(GlassPolicy.COMPOSER_BACKING,360,20,360,100,0xff000000),"Thin black outer backing within taller composer");
+  ok(fill(GlassPolicy.COMPOSER_BACKING,360,64,360,64,0xff212121),"Theme solid composer backing");
+  ok(fill(GlassPolicy.COMPOSER_BACKING,720,440,720,440,0xff212121)==false,"Density is not implicitly assumed for large geometry");
+  ok(GlassPolicy.composerBacking(720,440,720,440,2),"Expanded input backing with density");
+  ok(!fill(GlassPolicy.COMPOSER_BACKING,360,800,360,800,0xff000000),"Never paint a full-height page backing");
+  ok(!fill(GlassPolicy.COMPOSER_BACKING,40,40,360,64,0xff000000),"Keep plus and mic controls");
+  ok(!fill(GlassPolicy.COMPOSER_BACKING,360,.5f,360,64,0xff000000),"Keep subpixel separators");
+  ok(!fill(GlassPolicy.COMPOSER_BACKING,360,64,360,64,0x10000000),"Keep low-alpha overlay paints");
   ok(GlassPolicy.kind("MainTabBar")==GlassPolicy.NAVIGATION_BAR,"Actual tab bar has its own material");
   ok(GlassPolicy.inject("MainTabBar"),"Empty native bar still gets a frosted backing");
   ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_BAR,false)==GlassPolicy.NONE,"Bar material never leaks to tab icons or selected pill");
