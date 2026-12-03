@@ -7,7 +7,7 @@ public final class GlassPolicy {
     public static int kind(String tag) {
         if (tag == null) return NONE;
         if(tag.equals("FlowModeSelectionIndicator"))return SELECTED_TAB;
-        if(tag.equals("MainTabBarHost"))return NAVIGATION_HOST;
+        if(tag.equals("MainTabBarHost") || tag.equals("ComposerInputPanelHost"))return NAVIGATION_HOST;
         if(composerButton(tag))return PLAIN_BUTTON;
         if(tag.contains("Scrim") || tag.contains("CursorHandle") || tag.contains("SelectionHandle"))return EXCLUDE;
         if (menuTag(tag)) return MENU;
@@ -15,7 +15,7 @@ public final class GlassPolicy {
         if (tag.equals("WorkModeToggle") || tag.equals("SegmentedPillTabRow") || tag.equals("TopBarPill")) return SWITCH;
         if (tag.equals("MultilineComposerLayout") || tag.equals("MultilineComposerLayoutContent")
                 || tag.equals("MultilineComposerLayoutContentImpl") || tag.equals("ComposerInputHost")
-                || tag.equals("ComposerInputHostContent") || tag.equals("ComposerLayout")
+                || tag.equals("ComposerInputPanel") || tag.equals("ComposerInputHostContent") || tag.equals("ComposerLayout")
                 || tag.equals("ConversationComposer") || tag.equals("ChatComposer")
                 || tag.equals("MultilineComposerTextFieldContent") || tag.equals("MultilineComposerTextFieldContentImpl")) return INPUT;
         if (tag.equals("ConversationTopBar") || tag.equals("ConversationTopBarIconButton")
@@ -54,6 +54,15 @@ public final class GlassPolicy {
     public static boolean inject(String tag) {
         return "FlowSidebarMaterialSurface".equals(tag);
     }
+    public static boolean chatRootTag(String tag){
+        return "ConversationScreenContentScaffold".equals(tag)
+                || "NovaConversationHomeFeedContent".equals(tag)
+                || "ConversationHomeFeedContent".equals(tag)
+                || "NovaHomeKeyboardTransition".equals(tag);
+    }
+    public static boolean bottomScrimTag(String tag){
+        return "OrbitNavigationBarScrim".equals(tag) || "DotsNavigationBarScrim".equals(tag);
+    }
     public static boolean suppressBoundaryFade(int kind,boolean insideChatRoot){
         if(kind==MENU || kind==EXCLUDE || kind==PLAIN_BUTTON)return false;
         return kind==INPUT || insideChatRoot;
@@ -84,8 +93,8 @@ public final class GlassPolicy {
     }
     public static boolean navigationSurface(float w,float h,float sw,float sh,float density,int color){
         return density>0 && Float.isFinite(w) && Float.isFinite(h)
-                && w>=180*density && h>=28*density && w<=680*density && h<=1600*density
-                && w>=sw*.9f && h>=sh*.9f && (color>>>24)>=160;
+                && w>=180*density && h>=density && w<=680*density && h<=1600*density
+                && w>=sw*.9f && (h>=sh*.9f || h<=24*density) && (color>>>24)>=160;
     }
     public static boolean eligible(int kind, float width, float height, float scopeWidth,
                                    float scopeHeight, float density, int color, boolean dark) {

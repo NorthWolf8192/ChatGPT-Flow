@@ -3,6 +3,18 @@ class GlassPolicyTest {
  static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
  static boolean fill(int k,float w,float h,float sw,float sh,int color){return GlassPolicy.eligible(k,w,h,sw,sh,1,color,false);}
  public static void main(String[] args){
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,10,360,96,0xff000000),"Thin band inside a taller navigation node");
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,6,360,800,0xff000000),"Keyboard boundary inside full-height panel");
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,10,360,10,0xff000000),"Thin opaque band between composer and tabs");
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,1,360,1,0xff000000),"One dp keyboard seam");
+  ok(!fill(GlassPolicy.NAVIGATION_HOST,360,.5f,360,.5f,0xff000000),"Subpixel stroke retained");
+  ok(GlassPolicy.kind("ComposerInputPanelHost")==GlassPolicy.NAVIGATION_HOST,"Keyboard panel backing is an own-node surface");
+  ok(GlassPolicy.kind("ComposerInputPanel")==GlassPolicy.INPUT,"Panel content keeps input material");
+  for(String tag:new String[]{"ConversationScreenContentScaffold","NovaConversationHomeFeedContent","ConversationHomeFeedContent","NovaHomeKeyboardTransition"})
+   ok(GlassPolicy.chatRootTag(tag),"Home or conversation boundary: "+tag);
+  ok(!GlassPolicy.chatRootTag("SettingsScreen"),"Settings is not a chat root");
+  ok(GlassPolicy.bottomScrimTag("DotsNavigationBarScrim"),"New homepage navigation scrim");
+  ok(!GlassPolicy.bottomScrimTag("BottomSheetScaffoldScrimAlpha"),"Unrelated sheet dimming retained");
   ok(GlassPolicy.kind("MainTabBarHost")==GlassPolicy.NAVIGATION_HOST,"New tab host tag");
   ok(GlassPolicy.kind("MainTabBarContent")==GlassPolicy.NONE,"Do not style the tab content tree");
   ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_HOST,false)==GlassPolicy.NONE,"Host material never leaks into descendants");

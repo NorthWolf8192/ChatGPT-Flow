@@ -271,7 +271,7 @@ public final class FlowModule extends XposedModule {
     private boolean imeCompatActive() {
         Activity a = activity.get();
         return imeCompat && enabled && versionOk && renderSession.isResumed() && imeVisible
-                && a != null && a.hasWindowFocus() && chatAttached();
+                && a != null && a.hasWindowFocus() && (chatAttached() || glass!=null && glass.hasHomeSurface());
     }
 
     private void observeIme(Activity a) {
