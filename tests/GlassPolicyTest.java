@@ -3,6 +3,15 @@ class GlassPolicyTest {
  static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
  static boolean fill(int k,float w,float h,float sw,float sh,int color){return GlassPolicy.eligible(k,w,h,sw,sh,1,color,false);}
  public static void main(String[] args){
+  ok(GlassPolicy.kind("MainTabBarHost")==GlassPolicy.NAVIGATION_HOST,"New tab host tag");
+  ok(GlassPolicy.kind("MainTabBarContent")==GlassPolicy.NONE,"Do not style the tab content tree");
+  ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_HOST,false)==GlassPolicy.NONE,"Host material never leaks into descendants");
+  ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_HOST,true)==GlassPolicy.NAVIGATION_HOST,"Own host material retained");
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,800,360,800,0xff000000),"Full host background behind tabs");
+  ok(fill(GlassPolicy.NAVIGATION_HOST,360,96,360,96,0xff000000),"Bottom navigation background");
+  ok(!fill(GlassPolicy.NAVIGATION_HOST,64,40,360,96,0xff202020),"Preserve selected tab pill");
+  ok(!fill(GlassPolicy.NAVIGATION_HOST,24,24,24,24,0xffffffff),"Preserve tab icon");
+  ok(!fill(GlassPolicy.NAVIGATION_HOST,360,96,360,96,0x10000000),"Preserve translucent decoration");
   ok(fill(GlassPolicy.BUTTON,48,48,48,48,0xffffffff),"Top circular buttons");
   ok(fill(GlassPolicy.SWITCH,180,48,180,48,0xffe6e6e6),"Chat/work track");
   ok(fill(GlassPolicy.SWITCH,86,40,180,48,0xffffffff),"Selected tab indicator");

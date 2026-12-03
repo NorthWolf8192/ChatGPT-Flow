@@ -31,6 +31,8 @@ final class GlassHooks {
     private final ThreadLocal<Boolean> buildingSettingsHeader=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingSettingsSearch=new ThreadLocal<>();
     private final ThreadLocal<Integer> buildingSidebarEdge=new ThreadLocal<>();
+    private final FooterGradientRegistry navigationGradients=new FooterGradientRegistry();
+    private final ThreadLocal<Boolean> buildingNavigationHost=new ThreadLocal<>();
     private final FooterGradientRegistry footerGradients=new FooterGradientRegistry();
     private final FooterGradientRegistry topGradients=new FooterGradientRegistry();
     private final FooterGradientRegistry settingsGradients=new FooterGradientRegistry();
@@ -248,11 +250,54 @@ final class GlassHooks {
                 // Deoptimization is an aid for the tag hooks, not required to install them.
             }
         }
+        installNavigationHostHooks(modifier);
         installExactSurfaceHooks(modifier,sentry);
         installPanelPathHook(wrapper,paint);
         installFooterGradientOwnership(modifier,function2);
         installComposerFadeHook(bridge);
         installPopupHooks();
+    }
+
+    private void installNavigationHostHooks(Class<?> modifier)throws Exception{
+        if(!symbols.hasAlias("flowNavigationHost","invoke"))return;
+        scope(symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class),
+                buildingNavigationHost,true);
+        Method fade=symbols.method("flowNavigationFade","apply",modifier,long.class,symbols.type("p550"));
+        fade.setAccessible(true);
+        Class<?> element=symbols.type("flowNavigationFadeElement"),node=symbols.type("flowNavigationFadeNode");
+        Object collect=Proxy.newProxyInstance(loader,new Class<?>[]{symbols.type("kotlin.jvm.functions.Function2")},(proxy,m,args)->{
+            if(m.getDeclaringClass()==Object.class)return objectMethod(proxy,m,args);
+            if(args[1].getClass()==element)((java.util.Set<Object>)args[0]).add(args[1]);
+            return args[0];
+        });
+        module.glassHook(fade,chain->{
+            Object result=chain.proceed();
+            if(Boolean.TRUE.equals(buildingNavigationHost.get())){
+                java.util.Set<Object> before=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                java.util.Set<Object> after=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                fold.invoke(chain.getArg(0),before,collect);fold.invoke(result,after,collect);
+                for(Object e:after)if(!before.contains(e))navigationGradients.rememberElement(e);
+            }
+            return result;
+        });
+        module.glassHook(element.getDeclaredMethod("create"),chain->{
+            Object result=chain.proceed();navigationGradients.bind(chain.getThisObject(),result);return result;
+        });
+        module.glassHook(element.getDeclaredMethod("update",symbols.type("f5i0")),chain->{
+            navigationGradients.bind(chain.getThisObject(),chain.getArg(0));return chain.proceed();
+        });
+        Method draw=node.getDeclaredMethod("W0",symbols.type("pib0"));draw.setAccessible(true);
+        Method content=symbols.type("pib0").getDeclaredMethod("a");content.setAccessible(true);
+        module.glassHook(draw,chain->{
+            if(navigationGradients.owns(chain.getThisObject()) && module.glassCollecting()){
+                track(chain.getThisObject());content.invoke(chain.getArg(0));return null;
+            }
+            return chain.proceed();
+        });
+        for(Method m:symbols.methodOwner("flowNavigationHost","invoke").getDeclaredMethods())
+            if(m.getName().equals("invoke"))module.glassDeopt(m);
+        for(Method m:symbols.methodOwner("flowNavigationBackground","compose").getDeclaredMethods())
+            if(m.getName().equals(symbols.methodName("flowNavigationBackground","compose")))module.glassDeopt(m);
     }
 
     private void installFooterGradientOwnership(Class<?> modifier,Class<?> function2)throws Exception{
@@ -641,6 +686,7 @@ final class GlassHooks {
         Object cursor=node;int kind=GlassPolicy.NONE;
         for(int i=0;i<14 && cursor!=null;i++){
             int local=(Integer)fold.invoke(modifiers.get(cursor),0,inspectTags);
+            local=GlassPolicy.ancestorRole(local,cursor==node);
             if(local==GlassPolicy.EXCLUDE){kind=local;break;}
             // Child controls and a resized composer keep their own role instead of inheriting a broad ancestor role.
             kind=GlassPolicy.inherit(kind,local);
@@ -738,7 +784,7 @@ final class GlassHooks {
         changed();
     }
     void destroyed(){
-        footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
+        navigationGradients.clear();footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())restorePopup(popup);
         popups.clear();kinds.clear();live.clear();backdrop=null;viewportWidth=viewportHeight=0;
     }

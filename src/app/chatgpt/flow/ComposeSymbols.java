@@ -203,7 +203,10 @@ final class ComposeSymbols {
             "p5y0 it41", "r5y0 kt41", "sz2#l ofd0#j", "yau uvw", "nt51 uyc1",
             "ot51 vyc1", "xa01#f c571#f", "kfi0 hqp0", "fy91#f usw#d", "nbf1#c ren1#d",
             "v0v rkw", "zsa0 lzf0", "om50 xea0", "c1c0#o j0e0#u", "xx91 o4c1",
-            "io.sentry.compose.e io.sentry.compose.d", "nst odw", "g780#invoke t52#invoke", "yz6#invoke luk1#h", "wnd0 x2o0");
+            "io.sentry.compose.e io.sentry.compose.d", "nst odw", "g780#invoke t52#invoke", "yz6#invoke luk1#h", "wnd0 x2o0",
+            "flowNavigationHost#invoke qhm0#invoke", "flowNavigationFade#apply j0e0#M",
+            "flowNavigationBackground#compose rhm0#a",
+            "flowNavigationFadeElement n660", "flowNavigationFadeNode wpc");
 
     final int build;
     private final ClassLoader loader;
