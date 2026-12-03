@@ -497,6 +497,7 @@ public final class FlowModule extends XposedModule {
         return drawBehind.append(original, callback);
     }
     void glassDeopt(Method method) { deoptimize(method); }
+    void glassDiagnostic(String message) { if(errorsLogged.add(message))log(4,TAG,message); }
     void glassError(String message,Throwable error) { logOnce(message,error); }
     boolean glassConfigured() { return renderSession.visualsAllowed(enabled,glassEnabled,versionOk); }
     boolean footerFrostedConfigured(){return renderSession.visualsAllowed(enabled,footerFrosted,versionOk);}
