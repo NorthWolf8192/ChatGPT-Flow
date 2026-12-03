@@ -205,7 +205,7 @@ final class ComposeSymbols {
             "v0v rkw", "zsa0 lzf0", "om50 xea0", "c1c0#o j0e0#u", "xx91 o4c1",
             "io.sentry.compose.e io.sentry.compose.d", "nst odw", "g780#invoke t52#invoke", "yz6#invoke luk1#h", "wnd0 x2o0",
             "flowNavigationHost#invoke qhm0#invoke", "flowNavigationFade#apply j0e0#M",
-            "flowNavigationBackground#compose rhm0#a",
+            "flowNavigationBackground#compose rhm0#a", "flowNavigationBar#compose cim0#c",
             "flowNavigationFadeElement n660", "flowNavigationFadeNode wpc", "flowNavigationFadeBuilder k8b",
             "flowHomeContent#compose sg0#t", "flowHomeKeyboard#invoke rol#invoke",
             "flowInputPanelHost#compose wln1#a", "flowInputPanel#compose t53#u");

@@ -3,6 +3,19 @@ class GlassPolicyTest {
  static void ok(boolean b,String label){if(!b)throw new AssertionError(label);}
  static boolean fill(int k,float w,float h,float sw,float sh,int color){return GlassPolicy.eligible(k,w,h,sw,sh,1,color,false);}
  public static void main(String[] args){
+  ok(GlassPolicy.kind("MainTabBar")==GlassPolicy.NAVIGATION_BAR,"Actual tab bar has its own material");
+  ok(GlassPolicy.inject("MainTabBar"),"Empty native bar still gets a frosted backing");
+  ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_BAR,false)==GlassPolicy.NONE,"Bar material never leaks to tab icons or selected pill");
+  ok(GlassPolicy.shaderPanel(GlassPolicy.NAVIGATION_BAR,360,20,360,20,1),"Verified 20dp navigation gradient is a panel");
+  ok(GlassPolicy.shaderPanel(GlassPolicy.NAVIGATION_BAR,360,56,360,56,1),"Full bottom bar gets material");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.NAVIGATION_BAR,360,800,360,800,1),"Never paint the whole app as a bar");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.NAVIGATION_BAR,72,48,360,56,1),"Retain selected navigation pill");
+  ok(GlassPolicy.shaderPanel(GlassPolicy.INPUT,340,54,340,54,1),"Composer shader fill gets frosted");
+  ok(GlassPolicy.shaderPanel(GlassPolicy.INPUT,680,440,680,440,2),"Multiline outline respects density");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.INPUT,24,24,340,54,1),"Do not replace microphone or plus glyph");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.INPUT,340,2,340,54,1),"Retain input strokes");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.NONE,340,54,340,54,1),"Leave chat message gradients alone");
+  ok(!GlassPolicy.shaderPanel(GlassPolicy.EXCLUDE,360,20,360,20,1),"Leave unrelated modal scrims alone");
   ok(fill(GlassPolicy.NAVIGATION_HOST,360,10,360,96,0xff000000),"Thin band inside a taller navigation node");
   ok(fill(GlassPolicy.NAVIGATION_HOST,360,6,360,800,0xff000000),"Keyboard boundary inside full-height panel");
   ok(fill(GlassPolicy.NAVIGATION_HOST,360,10,360,10,0xff000000),"Thin opaque band between composer and tabs");
