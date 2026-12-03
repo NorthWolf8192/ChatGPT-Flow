@@ -206,7 +206,9 @@ final class ComposeSymbols {
             "io.sentry.compose.e io.sentry.compose.d", "nst odw", "g780#invoke t52#invoke", "yz6#invoke luk1#h", "wnd0 x2o0",
             "flowNavigationHost#invoke qhm0#invoke", "flowNavigationFade#apply j0e0#M",
             "flowNavigationBackground#compose rhm0#a",
-            "flowNavigationFadeElement n660", "flowNavigationFadeNode wpc");
+            "flowNavigationFadeElement n660", "flowNavigationFadeNode wpc",
+            "flowHomeContent#compose sg0#t", "flowHomeKeyboard#invoke rol#invoke",
+            "flowInputPanelHost#compose wln1#a", "flowInputPanel#compose t53#u");
 
     final int build;
     private final ClassLoader loader;

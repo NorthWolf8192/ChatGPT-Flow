@@ -50,7 +50,8 @@ final class GlassHooks {
     private FlowRenderer backdrop;
     private float viewportWidth,viewportHeight,originX,originY;
     private int base=0xff212121;
-    private long frameTime;
+    private long frameTime,homeSceneFrame=Long.MIN_VALUE;
+    private boolean homeSceneAttached;
     private final Map<PopupWindow,NativePopup> popups=new WeakHashMap<>();
 
     private static final class NativePopup {
@@ -111,7 +112,7 @@ final class GlassHooks {
             Object element=args[1];
             if(!element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return false;
             if(tagField==null)tagField=field(element.getClass(),"tag");
-            return "ConversationScreenContentScaffold".equals(tagField.get(element));
+            return GlassPolicy.chatRootTag((String)tagField.get(element));
         });
         inspectBottomScrim=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
@@ -119,8 +120,7 @@ final class GlassHooks {
             Object element=args[1];
             if(!element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return false;
             if(tagField==null)tagField=field(element.getClass(),"tag");
-            return "OrbitNavigationBarScrim".equals(tagField.get(element))
-                    || "DotsNavigationBarScrim".equals(tagField.get(element));
+            return GlassPolicy.bottomScrimTag((String)tagField.get(element));
         });
         inspectSettingsScope=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
@@ -294,6 +294,11 @@ final class GlassHooks {
             }
             return chain.proceed();
         });
+        for(String[] entry:new String[][]{{"flowHomeContent","compose"},{"flowHomeKeyboard","invoke"},
+                {"flowInputPanelHost","compose"},{"flowInputPanel","compose"}}){
+            for(Method m:symbols.methodOwner(entry[0],entry[1]).getDeclaredMethods())
+                if(m.getName().equals(symbols.methodName(entry[0],entry[1])))module.glassDeopt(m);
+        }
         for(Method m:symbols.methodOwner("flowNavigationHost","invoke").getDeclaredMethods())
             if(m.getName().equals("invoke"))module.glassDeopt(m);
         for(Method m:symbols.methodOwner("flowNavigationBackground","compose").getDeclaredMethods())
@@ -435,6 +440,11 @@ final class GlassHooks {
                                                 Object collectSettings,Object collectSidebar)throws Exception{
         Class<?> composer=symbols.type("a1q");
         Class<?> scroll=symbols.type("vox0");
+        if(symbols.uses328Signatures()){
+            // The navigation scrim can be composed outside the conversation scaffold,
+            // including on the new home page and while the keyboard is transitioning.
+            scope(symbols.method("nbf1","c",int.class,composer,modifier,scroll),buildingConversationFooter,true);
+        }
         Class<?> function0=symbols.type("kotlin.jvm.functions.Function0");
         scope(symbols.method("nst","invoke",Object.class,Object.class),buildingConversationFooter,true);
         scope(symbols.method("dt51","invoke",Object.class,Object.class),buildingTopBar,true);
@@ -610,7 +620,7 @@ final class GlassHooks {
         int role=kind(c);
         // OrbitNavigationBarScrim lives outside the conversation scaffold and deliberately
         // has EXCLUDE role. Match only this bottom gradient, not arbitrary Scrim-tagged UI.
-        if(role==GlassPolicy.EXCLUDE && module.glassBottomScrimActive()){
+        if(role==GlassPolicy.EXCLUDE && module.glassCollecting()){
             Object cursor=layout.get(c.coordinator);
             for(int i=0;i<32 && cursor!=null;i++){
                 if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectBottomScrim)))return true;
@@ -764,6 +774,25 @@ final class GlassHooks {
             try{invalidate.invoke(null,node);}catch(Throwable error){it.remove();}
         }
     }
+    boolean hasHomeSurface(){
+        if(!symbols.uses328Signatures())return false;
+        if(homeSceneFrame==frameTime)return homeSceneAttached;
+        homeSceneFrame=frameTime;homeSceneAttached=false;
+        try{
+            for(WeakReference<Object> ref:live){
+                Object node=ref.get();
+                if(node==null || !module.glassNodeAttached(node))continue;
+                Object cursor=layout.get(nodeCoordinator.invoke(null,node,4));
+                for(int i=0;i<32 && cursor!=null;i++){
+                    if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectChatRoot))){
+                        homeSceneAttached=true;return true;
+                    }
+                    cursor=parent.invoke(cursor);
+                }
+            }
+        }catch(Throwable error){module.glassError("Cannot inspect home input scene",error);}
+        return false;
+    }
     boolean hasActiveSurfaces(){
         if(backdrop==null)return false;
         for(NativePopup popup:popups.values()){PopupWindow w=popup.window.get();if(w!=null && w.isShowing())return true;}
@@ -775,6 +804,7 @@ final class GlassHooks {
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
     }
     void changed(){
+        homeSceneFrame=Long.MIN_VALUE;
         kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())applyPopup(popup);
     }
@@ -784,6 +814,7 @@ final class GlassHooks {
         changed();
     }
     void destroyed(){
+        homeSceneFrame=Long.MIN_VALUE;homeSceneAttached=false;
         navigationGradients.clear();footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())restorePopup(popup);
         popups.clear();kinds.clear();live.clear();backdrop=null;viewportWidth=viewportHeight=0;
