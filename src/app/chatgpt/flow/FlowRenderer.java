@@ -14,12 +14,21 @@ public final class FlowRenderer {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Matrix translation = new Matrix();
     private final long start = SystemClock.uptimeMillis();
-    private final Glow[] glows = {
+    private final Glow[] darkGlows = {
         new Glow(.25f, .16f, .38f, .16f, .56f, .83f, .1f),
         new Glow(.81f, .38f, .37f, .24f, .50f, 1.07f, .3f),
         new Glow(.57f, .76f, .42f, .24f, .58f, 1.24f, .55f),
         new Glow(.10f, .90f, .37f, .17f, .51f, 1.49f, .76f)
     };
+    // Keep the light reference's pink top, lavender lower-left and milky right
+    // recognizable throughout the animation; dark-mode paths remain unchanged.
+    private final Glow[] lightGlows = {
+        new Glow(.42f, .08f, .10f, .04f, .70f, .83f, .1f),
+        new Glow(.24f, .52f, .06f, .08f, .70f, 1.07f, .3f),
+        new Glow(.05f, .80f, .06f, .06f, .67f, 1.24f, .55f),
+        new Glow(.99f, .65f, .03f, .08f, .58f, 1.49f, .76f)
+    };
+    private Glow[] glows = darkGlows;
     private LinearGradient background;
     private BackdropBlur blur;
     private boolean blurUnavailable;
@@ -97,6 +106,7 @@ public final class FlowRenderer {
             strength = intensity;
             background = new LinearGradient(0, 0, w * .34f, h, Palette.meshBase(base, intensity),
                     null, Shader.TileMode.CLAMP);
+            glows = Palette.isDark(base) ? darkGlows : lightGlows;
             float extent = Math.max(w, h);
             int[] colors = Palette.meshGlows(base, intensity);
             for (int i = 0; i < glows.length; i++) glows[i].updateShader(extent, colors[i]);
