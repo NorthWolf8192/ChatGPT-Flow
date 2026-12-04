@@ -27,6 +27,7 @@ final class GlassHooks {
     private final ThreadLocal<Context> current=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingModeRow=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingConversationFooter=new ThreadLocal<>();
+    private final ThreadLocal<Boolean> buildingDotComposer=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingTopBar=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingSettingsHeader=new ThreadLocal<>();
     private final ThreadLocal<Boolean> buildingSettingsSearch=new ThreadLocal<>();
@@ -518,20 +519,29 @@ final class GlassHooks {
             // The navigation scrim can be composed outside the conversation scaffold,
             // including on the new home page and while the keyboard is transitioning.
             scope(symbols.method("nbf1","c",int.class,composer,modifier,scroll),buildingConversationFooter,true);
-            // The Dot composer builds bottom gradients outside the chat scaffold.
-            scope(symbols.method("flowDotConversation","invoke",Object.class,Object.class),
-                    buildingConversationFooter,true);
+            // These callers compose their own bottom surfaces outside the chat scaffold.
+            Method dot=symbols.method("flowDotConversation","invoke",Object.class,Object.class);
+            scope(dot,buildingDotComposer,true);
+            module.glassDeopt(dot);
             Method searchGradient=symbols.method("flowDirectorySearchGradient","apply",
                     modifier,scroll,long.class,composer,int.class,int.class);
             searchGradient.setAccessible(true);
             module.glassHook(searchGradient,chain->{
                 Object result=chain.proceed();
                 if(Boolean.TRUE.equals(buildingSettingsHeader.get())){
-                    try{fold.invoke(result,0,collectSettings);}
+                    try{
+                        fold.invoke(result,0,collectSettings);
+                        return markTabBacking(modifier,result,"FlowToolsSearchBacking");
+                    }
                     catch(Throwable error){module.glassError("Cannot inspect directory search gradient",error);}
                 }
                 return result;
             });
+            module.glassDeopt(searchGradient);
+            Method search=symbols.method("flowDirectorySearch","compose",String.class,String.class,
+                    symbols.type("kotlin.jvm.functions.Function0"),scroll,modifier,modifier,modifier,
+                    symbols.type("flowElevatedStyle"),boolean.class,composer,int.class,int.class);
+            module.glassDeopt(search);
         }
         Class<?> function0=symbols.type("kotlin.jvm.functions.Function0");
         scope(symbols.method("nst","invoke",Object.class,Object.class),buildingConversationFooter,true);
@@ -571,7 +581,8 @@ final class GlassHooks {
             Object result=chain.proceed();
             int edge=(Integer)chain.getArg(2);
             Object collector=null;
-            if(edge==2 && Boolean.TRUE.equals(buildingConversationFooter.get()))collector=collect;
+            if(edge==2 && (Boolean.TRUE.equals(buildingConversationFooter.get())
+                    || Boolean.TRUE.equals(buildingDotComposer.get())))collector=collect;
             else if(edge==1 && Boolean.TRUE.equals(buildingTopBar.get()))collector=collectTop;
             else if(Integer.valueOf(edge).equals(buildingSidebarEdge.get()))collector=collectSidebar;
             else if(Boolean.TRUE.equals(buildingSettingsSearch.get()) || Boolean.TRUE.equals(buildingSettingsHeader.get()))
@@ -592,8 +603,12 @@ final class GlassHooks {
                 Object result=chain.proceed();
                 // Also inspect the wrapper result. This does not depend on txg.y being
                 // observed as a separate call after ART optimization.
-                if(Boolean.TRUE.equals(buildingConversationFooter.get())){
-                    try{fold.invoke(result,0,collect);}
+                boolean dot=Boolean.TRUE.equals(buildingDotComposer.get());
+                if(dot || Boolean.TRUE.equals(buildingConversationFooter.get())){
+                    try{
+                        fold.invoke(result,0,collect);
+                        if(dot)return markTabBacking(modifier,result,"FlowDotComposerBacking");
+                    }
                     catch(Throwable error){module.glassError("Cannot inspect composer bottom gradient",error);}
                 }
                 return result;
@@ -617,6 +632,14 @@ final class GlassHooks {
             });
             module.glassDiagnostic("Composer outer backing adapter installed for build "+symbols.build);
         }
+    }
+
+    private Object markTabBacking(Class<?> modifier,Object result,String tag)throws Exception{
+        Method tagger=symbols.method("io.sentry.compose.e","a",modifier,String.class);
+        tagger.setAccessible(true);
+        Object tagged=tagger.invoke(null,result,tag);
+        module.glassDiagnostic("Tab backing attached: "+tag);
+        return tagged;
     }
 
     private <T> void scope(Method method,ThreadLocal<T> state,T value){
@@ -814,8 +837,11 @@ final class GlassHooks {
 
     private boolean composerContainerFill(Context c,RectF rect,Paint paint)throws Exception{
         if(!symbols.uses328Signatures() || !GlassPolicy.composerPaintRole(kind(c))
-                || !GlassPolicy.neutralBacking(paint.getColor()) || !isSurfaceFill(paint,true)
+                || !isSurfaceFill(paint,true)
                 || (paint.getShader()!=null && !(paint.getShader() instanceof android.graphics.LinearGradient)))return false;
+        boolean opaque=GlassPolicy.neutralBacking(paint.getColor());
+        if(!opaque && (paint.getAlpha()==0 || paint.getShader()==null
+                || !GlassPolicy.neutralBacking(paint.getColor()|0xff000000)))return false;
         float d=module.glassDensity();
         // Reject tiny controls before reflecting over any layout ancestry.
         if(rect.width()<180*d || rect.height()<d || rect.height()>220*d)return false;
@@ -829,8 +855,8 @@ final class GlassHooks {
                 cursor=parent.invoke(cursor);
             }
         }
-        if(!c.composerContainer.isEmpty())return true;
-        if(bottomPaintProbes.size()<6){
+        if(!c.composerContainer.isEmpty())return opaque || GlassPolicy.tabBackingTag(c.composerContainer);
+        if(opaque && bottomPaintProbes.size()<6){
             StringBuilder tags=new StringBuilder();Object cursor=layout.get(c.coordinator);
             for(int i=0;i<12 && cursor!=null && tags.length()<280;i++){
                 String found=(String)fold.invoke(modifiers.get(cursor),"",inspectLayoutTags);
