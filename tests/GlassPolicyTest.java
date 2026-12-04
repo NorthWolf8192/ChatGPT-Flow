@@ -58,6 +58,12 @@ class GlassPolicyTest {
   ok(!GlassPolicy.chatRootTag("SettingsScreen"),"Settings is not a chat root");
   ok(GlassPolicy.bottomScrimTag("DotsNavigationBarScrim"),"New homepage navigation scrim");
   ok(!GlassPolicy.bottomScrimTag("BottomSheetScaffoldScrimAlpha"),"Unrelated sheet dimming retained");
+  ok(GlassPolicy.tabEdgeTag("DotsHeader",1),"Dot header top gradient");
+  ok(GlassPolicy.tabEdgeTag("SimpleDotConversation",2),"Dot composer bottom gradient");
+  ok(GlassPolicy.tabEdgeTag("DirectorySearchEntry",2),"Tools search bottom gradient");
+  ok(!GlassPolicy.tabEdgeTag("DotsHeader",2) && !GlassPolicy.tabEdgeTag("DirectorySearchEntry",1),"Preserve opposite edges");
+  ok(!GlassPolicy.tabEdgeTag("BottomSheetScaffoldScrimAlpha",2) && !GlassPolicy.tabEdgeTag("ExploreFeedScrims",2)
+          && !GlassPolicy.tabEdgeTag(null,1),"Unrelated fades remain in place");
   ok(GlassPolicy.kind("MainTabBarHost")==GlassPolicy.NAVIGATION_HOST,"New tab host tag");
   ok(GlassPolicy.kind("MainTabBarContent")==GlassPolicy.NONE,"Do not style the tab content tree");
   ok(GlassPolicy.ancestorRole(GlassPolicy.NAVIGATION_HOST,false)==GlassPolicy.NONE,"Host material never leaks into descendants");
