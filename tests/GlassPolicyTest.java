@@ -61,6 +61,12 @@ class GlassPolicyTest {
   ok(GlassPolicy.tabEdgeTag("DotsHeader",1),"Dot header top gradient");
   ok(GlassPolicy.tabEdgeTag("SimpleDotConversation",2),"Dot composer bottom gradient");
   ok(GlassPolicy.tabEdgeTag("DirectorySearchEntry",2),"Tools search bottom gradient");
+  for(String tag:new String[]{"FlowDotComposerBacking","FlowToolsSearchBacking","DirectorySearchEntry"}){
+   ok(GlassPolicy.composerContainerTag(tag),"Wide bottom backing under "+tag);
+   ok(GlassPolicy.tabEdgeTag(tag,2) && !GlassPolicy.tabEdgeTag(tag,1),"Bottom edge is tagged by its own layout");
+  }
+  ok(!GlassPolicy.composerContainerTag("SimpleDotConversation") && !GlassPolicy.composerContainerTag("YouScreen")
+          && !GlassPolicy.composerContainerTag("ExploreGrid"),"Page roots never authorize tab backing paint replacement");
   ok(!GlassPolicy.tabEdgeTag("DotsHeader",2) && !GlassPolicy.tabEdgeTag("DirectorySearchEntry",1),"Preserve opposite edges");
   ok(!GlassPolicy.tabEdgeTag("BottomSheetScaffoldScrimAlpha",2) && !GlassPolicy.tabEdgeTag("ExploreFeedScrims",2)
           && !GlassPolicy.tabEdgeTag(null,1),"Unrelated fades remain in place");

@@ -210,7 +210,8 @@ final class ComposeSymbols {
             "flowHomeContent#compose sg0#t", "flowHomeKeyboard#invoke rol#invoke",
             "flowInputPanelHost#compose wln1#a", "flowInputPanel#compose t53#u",
             "flowComposerFooterTag#apply lai0#f", "flowEmptyModifier aep0", "flowConversationBottom#compose dfw#a",
-            "flowDotConversation#invoke he71#invoke", "flowDirectorySearchGradient#apply wom1#p");
+            "flowDotConversation#invoke he71#invoke", "flowDirectorySearchGradient#apply wom1#p",
+            "flowDirectorySearch#compose a1n1#c", "flowElevatedStyle wz51");
 
     final int build;
     private final ClassLoader loader;

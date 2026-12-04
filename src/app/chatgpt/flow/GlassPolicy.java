@@ -71,7 +71,11 @@ public final class GlassPolicy {
     }
     public static boolean tabEdgeTag(String tag,int edge){
         return (edge==1 && "DotsHeader".equals(tag))
-                || (edge==2 && ("SimpleDotConversation".equals(tag) || "DirectorySearchEntry".equals(tag)));
+                || (edge==2 && ("SimpleDotConversation".equals(tag) || tabBackingTag(tag)));
+    }
+    static boolean tabBackingTag(String tag){
+        return "FlowDotComposerBacking".equals(tag) || "FlowToolsSearchBacking".equals(tag)
+                || "DirectorySearchEntry".equals(tag);
     }
 
     public static boolean suppressBoundaryFade(int kind,boolean insideChatRoot){
@@ -105,7 +109,7 @@ public final class GlassPolicy {
     public static boolean composerContainerTag(String tag){
         return "ConversationBottomArea".equals(tag) || "Composer".equals(tag)
                 || "ComposerLayout".equals(tag) || "ComposerInputPanelHost".equals(tag)
-                || "FlowComposerOuterSurface".equals(tag);
+                || "FlowComposerOuterSurface".equals(tag) || tabBackingTag(tag);
     }
     public static boolean composerPaintRole(int role){
         return role==NONE || role==INPUT || role==COMPOSER_BACKING || role==NAVIGATION_HOST;
