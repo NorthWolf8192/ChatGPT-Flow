@@ -45,7 +45,7 @@ final class GlassHooks {
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
     private final Method parent,position,nodeCoordinator,fold,invalidate,paintBlendMode;
-    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectTabEdge,inspectSettingsScope,inspectComposerContainer,inspectLayoutTags,unit;
+    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectTabEdge,inspectSettingsScope,inspectComposerContainer,unit;
     private final Class<?> function1;
     private Field tagField;
     private FlowRenderer backdrop;
@@ -53,7 +53,6 @@ final class GlassHooks {
     private int base=0xff212121;
     private long frameTime,homeSceneFrame=Long.MIN_VALUE;
     private boolean homeSceneAttached;
-    private final java.util.Set<String> bottomPaintProbes=new java.util.HashSet<>();
     private final Map<PopupWindow,NativePopup> popups=new WeakHashMap<>();
 
     private static final class NativePopup {
@@ -154,16 +153,6 @@ final class GlassHooks {
             String tag=(String)tagField.get(e);
             return GlassPolicy.composerContainerTag(tag)?tag:"";
         });
-        inspectLayoutTags=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
-            if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
-            String found=(String)args[0];Object e=args[1];
-            if(found.length()>120 || !e.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return found;
-            if(tagField==null)tagField=field(e.getClass(),"tag");
-            String tag=(String)tagField.get(e);
-            if(tag==null || !tag.matches("[A-Za-z][A-Za-z0-9_]{0,80}"))return found;
-            return found.isEmpty()?tag:found+","+tag;
-        });
-
         Method draw=bridge.getDeclaredMethod("b",symbols.type("wjf"),long.class,coordinator,
                 symbols.type("b600"),symbols.type("ec60"));draw.setAccessible(true);
         module.glassHook(draw,chain->{
@@ -212,9 +201,6 @@ final class GlassHooks {
                                     boolean colored=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))>65;
                                     if(!colored && alreadyInjected(c,rect))handled=true;
                                     else handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,rx,ry,p.getColor(),false);
-                                    if(handled && shader)module.glassDiagnostic("Frosted shader panel drawn; role="+kind);
-                                    if(handled && kind==GlassPolicy.COMPOSER_BACKING)module.glassDiagnostic("Composer outer backing drawn");
-                                    if(handled && container)module.glassDiagnostic("Composer container fill replaced; ancestor="+c.composerContainer);
                                 }
                             }
                         }
@@ -252,8 +238,6 @@ final class GlassHooks {
                                 Canvas canvas=canvas(scope);
                                 if(!alreadyInjected(c,rect) && drawSurface(c,canvas,rect,0,0,Palette.isDark(base)?0xff212121:0xffffffff,false)){
                                     c.injected=new RectF(c.x+rect.left,c.y+rect.top,c.x+rect.right,c.y+rect.bottom);
-                                    if(bar)module.glassDiagnostic("Bottom navigation frosted backing drawn");
-                                    if(composer)module.glassDiagnostic("Composer container backing drawn");
                                 }
                             }
                         }
@@ -304,6 +288,9 @@ final class GlassHooks {
         installPanelPathHook(wrapper,paint);
         installFooterGradientOwnership(modifier,function2);
         installComposerFadeHook(bridge);
+        if(symbols.uses328Signatures()){
+            installInsetFadeHook(bridge);
+        }
         installPopupHooks();
     }
 
@@ -321,7 +308,6 @@ final class GlassHooks {
         });
         module.glassHook(fade,chain->{
             Object result=chain.proceed();
-            module.glassDiagnostic("Navigation fade factory observed; hostScope="+Boolean.TRUE.equals(buildingNavigationHost.get()));
             if(Boolean.TRUE.equals(buildingNavigationHost.get())){
                 java.util.Set<Object> before=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 java.util.Set<Object> after=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -352,23 +338,31 @@ final class GlassHooks {
             boolean registered=navigationGradients.owns(drawNode),exact=false;
             if(module.glassCollecting()){
                 Object originalCallback=callback.get(drawNode);
-                if(originalCallback!=null && originalCallback.getClass()==builder && variant.getByte(originalCallback)==0){
+                boolean nativeBand=originalCallback!=null && originalCallback.getClass()==builder
+                        && variant.getByte(originalCallback)==0;
+                if(nativeBand){
                     Object cursor=layout.get(nodeCoordinator.invoke(null,drawNode,4));
                     for(int i=0;i<32 && cursor!=null;i++){
                         if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectHost))){exact=true;break;}
                         cursor=parent.invoke(cursor);
                     }
                 }
-                if(originalCallback!=null && originalCallback.getClass()==builder && variant.getByte(originalCallback)==0 && !exact)
-                    module.glassDiagnostic("Navigation fade callback observed without MainTabBarHost ancestor");
                 if(registered || exact){
-                    module.glassDiagnostic("Navigation cached mask intercepted; registered="+registered+", exact="+exact);
-                    track(drawNode);content.invoke(chain.getArg(0));return null;
+                    Object scope=chain.getArg(0);
+                    if(nativeBand && module.footerFrostedConfigured()){
+                        try{
+                            Context c=drawContext(drawNode,scope);
+                            if(inLayoutScope(c,inspectChatRoot)){
+                                FooterFrostedGeometry geometry=FooterFrostedGeometry.navigationBand(c.height,module.glassDensity());
+                                drawFrostedEdge(c,scope,c.width,geometry);
+                            }
+                        }catch(Throwable error){module.glassError("Cannot draw frosted navigation band",error);}
+                    }
+                    track(drawNode);content.invoke(scope);return null;
                 }
             }
             return chain.proceed();
         });
-        module.glassDiagnostic("Navigation cached mask draw adapter installed for build "+symbols.build);
         for(String[] entry:new String[][]{{"flowHomeContent","compose"},{"flowHomeKeyboard","invoke"},
                 {"flowInputPanelHost","compose"},{"flowInputPanel","compose"},{"flowNavigationBar","compose"},{"flowConversationBottom","compose"}}){
             for(Method m:symbols.methodOwner(entry[0],entry[1]).getDeclaredMethods())
@@ -630,7 +624,6 @@ final class GlassHooks {
                 tagger.setAccessible(true);
                 return tagger.invoke(null,result,scoped);
             });
-            module.glassDiagnostic("Composer outer backing adapter installed for build "+symbols.build);
         }
     }
 
@@ -638,7 +631,6 @@ final class GlassHooks {
         Method tagger=symbols.method("io.sentry.compose.e","a",modifier,String.class);
         tagger.setAccessible(true);
         Object tagged=tagger.invoke(null,result,tag);
-        module.glassDiagnostic("Tab backing attached: "+tag);
         return tagged;
     }
 
@@ -713,13 +705,13 @@ final class GlassHooks {
         module.glassHook(fade,chain->{
             Context c=current.get();
             Object node=chain.getThisObject();
-            if(symbols.uses328Signatures() && module.glassCollecting() && (c==null || c.node!=node)){
+            boolean collecting=module.glassCollecting();
+            boolean modern=symbols.uses328Signatures();
+            if(modern && collecting && (c==null || c.node!=node)){
                 try{
                     // drawContent can nest while a parent context remains current. Resolve
                     // ownership on the actual gradient node rather than that parent.
-                    c=new Context();c.node=node;c.coordinator=nodeCoordinator.invoke(null,node,4);
-                    Object params=drawParams.get(scopeDraw.get(chain.getArg(0)));long size=paramsSize.getLong(params);
-                    c.width=hi(size);c.height=lo(size);
+                    c=drawContext(node,chain.getArg(0));
                 }catch(Throwable error){module.glassError("Cannot resolve composer gradient node",error);return chain.proceed();}
             }
             boolean footer=footerGradients.owns(node),topOwner=topGradients.owns(node);
@@ -728,33 +720,30 @@ final class GlassHooks {
             boolean top=topOwner && (settings || module.glassBottomScrimActive());
             int edge=direction.getInt(node);
             boolean tabEdge=false;
-            if(symbols.uses328Signatures() && module.glassCollecting() && c!=null && (edge==1 || edge==2)){
+            if(modern && collecting && c!=null && (edge==1 || edge==2)){
                 try{
                     tabEdge=(Integer)fold.invoke(modifiers.get(layout.get(c.coordinator)),edge,inspectTabEdge)==0;
                 }catch(Throwable error){module.glassError("Cannot inspect tab edge layout",error);}
             }
+            boolean owned=footer || top || settings || sidebar || tabEdge;
+            boolean chatRoot=collecting && !owned && c!=null && inLayoutScope(c,inspectChatRoot);
+            boolean boundary=collecting && !owned && c!=null && isChatBoundaryFade(c,chatRoot);
+            boolean mainEdge=modern && chatRoot && (edge==1 || edge==2)
+                    && GlassPolicy.suppressBoundaryFade(kind(c),true);
             if(footer || topOwner || settings || sidebar || tabEdge)track(node);
-            if(module.glassCollecting() && (footer || top || settings || sidebar || tabEdge || c!=null && isChatBoundaryFade(c))){
+            if(collecting && (owned || boundary)){
                 if(c!=null)track(c.node);
-                if(tabEdge)module.glassDiagnostic(edge==1?"Dot header gradient intercepted":"Dot or tools bottom gradient intercepted");
-                else if(symbols.uses328Signatures())module.glassDiagnostic("Composer scroll edge intercepted");
-                if((footer || top || settings || sidebar || tabEdge) && module.footerFrostedConfigured()){
+                if((owned || mainEdge) && module.footerFrostedConfigured()){
                     try{
                         Object scope=chain.getArg(0);
-                        if(c==null || c.node!=node){
-                            c=new Context();c.node=node;c.coordinator=nodeCoordinator.invoke(null,node,4);
-                        }
+                        if(c==null || c.node!=node)c=drawContext(node,scope);
                         Object params=drawParams.get(scopeDraw.get(scope));long size=paramsSize.getLong(params);
                         Object scroll=metrics.invoke(node);
                         boolean reversed=(Boolean)reverse.invoke(scroll);
                         float distance=((Number)((edge==1)!=reversed?startDistance:endDistance).invoke(scroll)).floatValue();
                         FooterFrostedGeometry geometry=FooterFrostedGeometry.create(lo(size),module.glassDensity(),edge,extended.getBoolean(node),distance);
                         if(geometry!=null && geometry.alpha>0){
-                            ensureBackdrop(c);locate(c);
-                            FooterFrostedRenderer material=footerMaterials.get(node);
-                            if(material==null){material=new FooterFrostedRenderer();footerMaterials.put(node,material);}
-                            material.draw(canvas(scope),geometry,hi(size),c.x,c.y,backdrop,viewportWidth,viewportHeight,base,
-                                    module.glassSpeed(),module.glassStrength(),frameTime,module.glassDensity(),module.glassBlur(),module.glassTint());
+                            drawFrostedEdge(c,scope,hi(size),geometry);
                         }
                     }catch(Throwable error){module.glassError("Cannot draw frosted scroll edge region",error);}
                 }
@@ -765,37 +754,73 @@ final class GlassHooks {
             }
             return chain.proceed();
         });
-        module.glassDiagnostic("Composer scroll edge draw adapter installed for build "+symbols.build);
+    }
+
+    private Context drawContext(Object node,Object scope)throws Exception{
+        Context c=new Context();
+        c.node=node;
+        c.coordinator=nodeCoordinator.invoke(null,node,4);
+        long size=paramsSize.getLong(drawParams.get(scopeDraw.get(scope)));
+        c.width=hi(size);c.height=lo(size);
+        return c;
+    }
+
+    private void drawFrostedEdge(Context c,Object scope,float width,FooterFrostedGeometry geometry)throws Exception{
+        if(geometry==null || geometry.alpha<=0 || width<=0)return;
+        ensureBackdrop(c);locate(c);track(c.node);
+        FooterFrostedRenderer material=footerMaterials.get(c.node);
+        if(material==null){material=new FooterFrostedRenderer();footerMaterials.put(c.node,material);}
+        material.draw(canvas(scope),geometry,width,c.x,c.y,backdrop,viewportWidth,viewportHeight,base,
+                module.glassSpeed(),module.glassStrength(),frameTime,module.glassDensity(),module.glassBlur(),module.glassTint());
+    }
+
+    /** j8b draws the inset band only. Its caller draws the original content. */
+    private void installInsetFadeHook(Class<?> bridge){
+        try{
+            Class<?> painter=symbols.type("j8b"),insets=symbols.type("aoj1");
+            Field window=field(painter,"a"),navigation=field(painter,"b"),applied=field(painter,"c"),band=field(painter,"d");
+            Method bottom=insets.getMethod("c",symbols.type("t200"));
+            bottom.setAccessible(true);
+            Method draw=painter.getDeclaredMethod("invoke",Object.class);
+            draw.setAccessible(true);
+            module.glassHook(draw,chain->{
+                Object scope=chain.getArg(0);
+                if(!module.glassCollecting() || !bridge.isInstance(scope))return chain.proceed();
+                try{
+                    Object brush=chain.getThisObject();
+                    Context c=drawContext(scopeNode.get(scope),scope);
+                    int offset=(Integer)bottom.invoke(applied.get(brush),scope)
+                            -(Integer)bottom.invoke(window.get(brush),scope)
+                            -(Integer)bottom.invoke(navigation.get(brush),scope);
+                    FooterFrostedGeometry geometry=FooterFrostedGeometry.insetBand(c.height,band.getFloat(brush),
+                            module.glassDensity(),offset);
+                    if(module.footerFrostedConfigured())drawFrostedEdge(c,scope,c.width,geometry);
+                }catch(Throwable error){module.glassError("Cannot draw frosted inset band",error);}
+                return unit;
+            });
+            // Deoptimize the onDrawBehind dispatcher so cached callbacks still reach the hook.
+            module.glassDeopt(symbols.method("ud","invoke",Object.class));
+        }catch(Throwable error){module.glassError("Scaffold inset band adapter unavailable",error);}
     }
 
     private boolean inSettingsScope(Context c)throws Exception{
+        return inLayoutScope(c,inspectSettingsScope);
+    }
+
+    private boolean inLayoutScope(Context c,Object inspector)throws Exception{
         Object cursor=layout.get(c.coordinator);
         for(int i=0;i<32 && cursor!=null;i++){
-            if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectSettingsScope)))return true;
+            if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspector)))return true;
             cursor=parent.invoke(cursor);
         }
         return false;
     }
 
-    private boolean isChatBoundaryFade(Context c)throws Exception{
+    private boolean isChatBoundaryFade(Context c,boolean chatRoot)throws Exception{
         int role=kind(c);
         // OrbitNavigationBarScrim lives outside the conversation scaffold and deliberately
         // has EXCLUDE role. Match only this bottom gradient, not arbitrary Scrim-tagged UI.
-        if(role==GlassPolicy.EXCLUDE && module.glassCollecting()){
-            Object cursor=layout.get(c.coordinator);
-            for(int i=0;i<32 && cursor!=null;i++){
-                if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectBottomScrim)))return true;
-                cursor=parent.invoke(cursor);
-            }
-        }
-        boolean chatRoot=false;
-        if(role!=GlassPolicy.INPUT && role!=GlassPolicy.MENU && role!=GlassPolicy.EXCLUDE && role!=GlassPolicy.PLAIN_BUTTON){
-            Object cursor=layout.get(c.coordinator);
-            for(int i=0;i<32 && cursor!=null;i++){
-                if(Boolean.TRUE.equals(fold.invoke(modifiers.get(cursor),false,inspectChatRoot))){chatRoot=true;break;}
-                cursor=parent.invoke(cursor);
-            }
-        }
+        if(role==GlassPolicy.EXCLUDE && inLayoutScope(c,inspectBottomScrim))return true;
         return GlassPolicy.suppressBoundaryFade(role,chatRoot);
     }
 
@@ -826,7 +851,6 @@ final class GlassHooks {
                         if(ready(c.kind)){
                             locate(c);
                             handled=drawSurface(c,(Canvas)nativeCanvas.get(chain.getThisObject()),rect,0,0,p.getColor(),false,path);
-                            if(handled && container)module.glassDiagnostic("Composer container path replaced; ancestor="+c.composerContainer);
                         }
                     }
                 }
@@ -856,19 +880,6 @@ final class GlassHooks {
             }
         }
         if(!c.composerContainer.isEmpty())return opaque || GlassPolicy.tabBackingTag(c.composerContainer);
-        if(opaque && bottomPaintProbes.size()<6){
-            StringBuilder tags=new StringBuilder();Object cursor=layout.get(c.coordinator);
-            for(int i=0;i<12 && cursor!=null && tags.length()<280;i++){
-                String found=(String)fold.invoke(modifiers.get(cursor),"",inspectLayoutTags);
-                if(!found.isEmpty()){if(tags.length()>0)tags.append("/");tags.append(found);}
-                cursor=parent.invoke(cursor);
-            }
-            String signature=tags.length()==0?"untagged":tags.toString();
-            if(bottomPaintProbes.add(signature))module.glassDiagnostic("Unmatched bottom backing; tags="+signature
-                    +"; node="+c.node.getClass().getName()+"; bounds="+Math.round(c.x+rect.left)+","+Math.round(c.y+rect.top)
-                    +","+Math.round(c.x+rect.right)+","+Math.round(c.y+rect.bottom)
-                    +"; shader="+(paint.getShader()==null?"none":paint.getShader().getClass().getSimpleName()));
-        }
         return false;
     }
 

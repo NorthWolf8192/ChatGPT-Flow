@@ -24,6 +24,18 @@ class FooterFrostedGeometryTest {
         ok(FooterFrostedGeometry.create(128,0,2,false,40)==null,"Invalid density");
         ok(FooterFrostedGeometry.create(128,2,3,false,40)==null,"Unknown native direction");
         ok(FooterFrostedGeometry.create(128,2,2,false,Float.NaN)==null,"Invalid scroll metric");
+        FooterFrostedGeometry band=FooterFrostedGeometry.insetBand(2985,203,3.5f,0);
+        near(band.top,2782,"Observed inset band starts 203px above its layout bottom");
+        near(band.bottom,2985,"Inset band covers its original region");
+        near(band.maskEnd,2936,"Inset band ends its fade 14dp before the bottom");
+        near(FooterFrostedGeometry.insetBand(100,20,2,7).bottom,107,"Applied inset offset is included");
+        near(FooterFrostedGeometry.insetBand(100,20,2,-7).maskEnd,90,"Negative inset clamps to zero; narrow band limits fade");
+        ok(FooterFrostedGeometry.insetBand(0,20,2,0)==null,"An empty layout cannot draw an inset band");
+        FooterFrostedGeometry nav=FooterFrostedGeometry.navigationBand(112,3.5f);
+        near(nav.top,-14,"Native navigation brush extends 4dp above the bar");
+        near(nav.maskEnd,0,"Fade reaches full strength at the navigation edge");
+        near(nav.bottom,112,"Keep the full original navigation paint bounds");
+        ok(FooterFrostedGeometry.navigationBand(112,Float.NaN)==null,"Invalid density cannot draw navigation mask");
         System.out.println("PASS: original footer bounds, scroll reveal, expanded layouts and invalid metrics");
     }
 }
