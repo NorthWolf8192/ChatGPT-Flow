@@ -44,7 +44,7 @@ final class GlassHooks {
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
     private final Method parent,position,nodeCoordinator,fold,invalidate,paintBlendMode;
-    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectSettingsScope,inspectComposerContainer,inspectLayoutTags,unit;
+    private final Object inspectTags,inspectChatRoot,inspectBottomScrim,inspectTabEdge,inspectSettingsScope,inspectComposerContainer,inspectLayoutTags,unit;
     private final Class<?> function1;
     private Field tagField;
     private FlowRenderer backdrop;
@@ -125,6 +125,15 @@ final class GlassHooks {
             if(!element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return false;
             if(tagField==null)tagField=field(element.getClass(),"tag");
             return GlassPolicy.bottomScrimTag((String)tagField.get(element));
+        });
+        inspectTabEdge=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
+            if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
+            int edge=(Integer)args[0];
+            if(edge==0)return 0;
+            Object element=args[1];
+            if(!element.getClass().getName().equals("io.sentry.compose.SentryModifier$SentryTagModifierNodeElement"))return edge;
+            if(tagField==null)tagField=field(element.getClass(),"tag");
+            return GlassPolicy.tabEdgeTag((String)tagField.get(element),edge)?0:edge;
         });
         inspectSettingsScope=Proxy.newProxyInstance(loader,new Class<?>[]{function2},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method,args);
@@ -509,6 +518,20 @@ final class GlassHooks {
             // The navigation scrim can be composed outside the conversation scaffold,
             // including on the new home page and while the keyboard is transitioning.
             scope(symbols.method("nbf1","c",int.class,composer,modifier,scroll),buildingConversationFooter,true);
+            // The Dot composer builds bottom gradients outside the chat scaffold.
+            scope(symbols.method("flowDotConversation","invoke",Object.class,Object.class),
+                    buildingConversationFooter,true);
+            Method searchGradient=symbols.method("flowDirectorySearchGradient","apply",
+                    modifier,scroll,long.class,composer,int.class,int.class);
+            searchGradient.setAccessible(true);
+            module.glassHook(searchGradient,chain->{
+                Object result=chain.proceed();
+                if(Boolean.TRUE.equals(buildingSettingsHeader.get())){
+                    try{fold.invoke(result,0,collectSettings);}
+                    catch(Throwable error){module.glassError("Cannot inspect directory search gradient",error);}
+                }
+                return result;
+            });
         }
         Class<?> function0=symbols.type("kotlin.jvm.functions.Function0");
         scope(symbols.method("nst","invoke",Object.class,Object.class),buildingConversationFooter,true);
@@ -680,18 +703,26 @@ final class GlassHooks {
             boolean settings=settingsGradients.owns(node) || c!=null && inSettingsScope(c);
             boolean sidebar=sidebarGradients.owns(node);
             boolean top=topOwner && (settings || module.glassBottomScrimActive());
-            if(footer || topOwner || settings || sidebar)track(node);
-            if(module.glassCollecting() && (footer || top || settings || sidebar || c!=null && isChatBoundaryFade(c))){
+            int edge=direction.getInt(node);
+            boolean tabEdge=false;
+            if(symbols.uses328Signatures() && module.glassCollecting() && c!=null && (edge==1 || edge==2)){
+                try{
+                    tabEdge=(Integer)fold.invoke(modifiers.get(layout.get(c.coordinator)),edge,inspectTabEdge)==0;
+                }catch(Throwable error){module.glassError("Cannot inspect tab edge layout",error);}
+            }
+            if(footer || topOwner || settings || sidebar || tabEdge)track(node);
+            if(module.glassCollecting() && (footer || top || settings || sidebar || tabEdge || c!=null && isChatBoundaryFade(c))){
                 if(c!=null)track(c.node);
-                if(symbols.uses328Signatures())module.glassDiagnostic("Composer scroll edge intercepted");
-                if((footer || top || settings || sidebar) && module.footerFrostedConfigured()){
+                if(tabEdge)module.glassDiagnostic(edge==1?"Dot header gradient intercepted":"Dot or tools bottom gradient intercepted");
+                else if(symbols.uses328Signatures())module.glassDiagnostic("Composer scroll edge intercepted");
+                if((footer || top || settings || sidebar || tabEdge) && module.footerFrostedConfigured()){
                     try{
                         Object scope=chain.getArg(0);
                         if(c==null || c.node!=node){
                             c=new Context();c.node=node;c.coordinator=nodeCoordinator.invoke(null,node,4);
                         }
                         Object params=drawParams.get(scopeDraw.get(scope));long size=paramsSize.getLong(params);
-                        int edge=direction.getInt(node);Object scroll=metrics.invoke(node);
+                        Object scroll=metrics.invoke(node);
                         boolean reversed=(Boolean)reverse.invoke(scroll);
                         float distance=((Number)((edge==1)!=reversed?startDistance:endDistance).invoke(scroll)).floatValue();
                         FooterFrostedGeometry geometry=FooterFrostedGeometry.create(lo(size),module.glassDensity(),edge,extended.getBoolean(node),distance);

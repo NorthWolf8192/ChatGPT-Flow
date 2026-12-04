@@ -69,6 +69,11 @@ public final class GlassPolicy {
     public static boolean bottomScrimTag(String tag){
         return "OrbitNavigationBarScrim".equals(tag) || "DotsNavigationBarScrim".equals(tag);
     }
+    public static boolean tabEdgeTag(String tag,int edge){
+        return (edge==1 && "DotsHeader".equals(tag))
+                || (edge==2 && ("SimpleDotConversation".equals(tag) || "DirectorySearchEntry".equals(tag)));
+    }
+
     public static boolean suppressBoundaryFade(int kind,boolean insideChatRoot){
         if(kind==MENU || kind==EXCLUDE || kind==PLAIN_BUTTON)return false;
         return kind==INPUT || insideChatRoot;
