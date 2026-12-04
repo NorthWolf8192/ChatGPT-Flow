@@ -4,7 +4,7 @@
 
 ## 功能
 
-- 循环彩色背景，可调流动速度和色彩强度。
+- Miuix OS3 流光背景，可调流动速度和色彩强度。
 - 按钮、输入栏、侧栏、二级菜单及设置分组的磨砂材质。
 - 聊天页、侧栏和设置页上下滚动阴影可替换为渐入磨砂。
 - 可选键盘黑色遮罩兼容，默认关闭。
@@ -91,4 +91,4 @@ GitHub Actions 为合入 `main` 的适配构建调试 APK。配置仓库 Actions
 模块设置界面的布局风格参考 [OShin](https://github.com/suqi8/OShin)，使用独立编写的原生 View 实现。
 感谢 libxposed、LSPosed、apktool、R8 与 uber-apk-signer。
 
-模块源码采用 [MIT License](LICENSE)。本项目由 NorthWolf8192 维护，与 OpenAI 无关联。
+模块源码采用 [MIT License](LICENSE)。移植的 Miuix 背景代码采用 [Apache License 2.0](docs/miuix-background-LICENSE.txt)，见 [来源与修改](docs/miuix-background.md)。本项目由 NorthWolf8192 维护，与 OpenAI 无关联。

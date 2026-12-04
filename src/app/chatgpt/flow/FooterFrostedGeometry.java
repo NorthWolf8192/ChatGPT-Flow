@@ -17,4 +17,18 @@ public final class FooterFrostedGeometry {
         float alpha=Math.max(0,Math.min(1,distance/(20*density)));
         return new FooterFrostedGeometry(top,bottom,start,start+span,alpha,direction==2);
     }
+
+    public static FooterFrostedGeometry insetBand(float height,float band,float density,int offset){
+        if(!Float.isFinite(height) || !Float.isFinite(band) || !Float.isFinite(density)
+                || height<=0 || band<=0 || band>height || density<=0)return null;
+        float bottom=height+Math.max(0,offset);
+        float top=bottom-band;
+        return new FooterFrostedGeometry(top,bottom,top,bottom-Math.min(14*density,band/2),1,true);
+    }
+
+    public static FooterFrostedGeometry navigationBand(float height,float density){
+        if(!Float.isFinite(height) || !Float.isFinite(density) || height<=0 || density<=0)return null;
+        float top=-4*density;
+        return new FooterFrostedGeometry(top,height,top,0,1,true);
+    }
 }

@@ -1,35 +1,24 @@
 package app.chatgpt.flow;
 
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.SystemClock;
 
 public final class FlowRenderer {
-    private static final float[] FALLOFF = {0f, .48f, .78f, 1f};
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private final Matrix translation = new Matrix();
+    private static final int SAMPLES_X = 56;
+    private static final int SAMPLES_Y = 112;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Matrix scale = new Matrix();
+    private final int[] pixels = new int[SAMPLES_X * SAMPLES_Y];
+    private final MiuixBackdrop effect = new MiuixBackdrop();
     private final long start = SystemClock.uptimeMillis();
-    private final Glow[] darkGlows = {
-        new Glow(.25f, .16f, .38f, .16f, .56f, .83f, .1f),
-        new Glow(.81f, .38f, .37f, .24f, .50f, 1.07f, .3f),
-        new Glow(.57f, .76f, .42f, .24f, .58f, 1.24f, .55f),
-        new Glow(.10f, .90f, .37f, .17f, .51f, 1.49f, .76f)
-    };
-    // Keep the light reference's pink top, lavender lower-left and milky right
-    // recognizable throughout the animation; dark-mode paths remain unchanged.
-    private final Glow[] lightGlows = {
-        new Glow(.42f, .08f, .10f, .04f, .70f, .83f, .1f),
-        new Glow(.24f, .52f, .06f, .08f, .70f, 1.07f, .3f),
-        new Glow(.05f, .80f, .06f, .06f, .67f, 1.24f, .55f),
-        new Glow(.99f, .65f, .03f, .08f, .58f, 1.49f, .76f)
-    };
-    private Glow[] glows = darkGlows;
-    private LinearGradient background;
+    private Bitmap bitmap;
+    private BitmapShader background;
     private BackdropBlur blur;
     private boolean blurUnavailable;
     private float width, height;
@@ -83,12 +72,6 @@ public final class FlowRenderer {
         paint.setColor(0xffffffff);
         paint.setShader(background);
         canvas.drawRect(left, top, right, bottom, paint);
-        for (Glow glow : glows) {
-            if (glow.x + glow.radius < left || glow.x - glow.radius > right
-                    || glow.y + glow.radius < top || glow.y - glow.radius > bottom) continue;
-            paint.setShader(glow.shader);
-            canvas.drawCircle(glow.x, glow.y, glow.radius, paint);
-        }
     }
 
     private void fill(Canvas canvas, float left, float top, float right, float bottom, int color) {
@@ -98,61 +81,33 @@ public final class FlowRenderer {
     }
 
     private void prepare(float w, float h, int base, int intensity, long time, int speed) {
-        if (background == null || width != w || height != h || this.base != base || strength != intensity) {
-            if (width != w || height != h) blur = null;
-            width = w;
-            height = h;
-            this.base = base;
-            strength = intensity;
-            background = new LinearGradient(0, 0, w * .34f, h, Palette.meshBase(base, intensity),
-                    null, Shader.TileMode.CLAMP);
-            glows = Palette.isDark(base) ? darkGlows : lightGlows;
-            float extent = Math.max(w, h);
-            int[] colors = Palette.meshGlows(base, intensity);
-            for (int i = 0; i < glows.length; i++) glows[i].updateShader(extent, colors[i]);
-            phaseTime = Long.MIN_VALUE;
+        if (background == null) {
+            bitmap = Bitmap.createBitmap(SAMPLES_X, SAMPLES_Y, Bitmap.Config.ARGB_8888);
+            bitmap.setHasAlpha(false);
+            background = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         }
-        if (phaseTime == time && phaseSpeed == speed) return;
-        long duration = Palette.durationMs(speed);
-        for (Glow glow : glows) glow.move(w, h, time - start, duration, translation);
+        if (width != w || height != h) {
+            blur = null;
+            scale.setScale(w / SAMPLES_X, h / SAMPLES_Y);
+            background.setLocalMatrix(scale);
+        }
+        if (width == w && height == h && this.base == base && strength == intensity
+                && phaseTime == time && phaseSpeed == speed) return;
+        width = w;
+        height = h;
+        this.base = base;
+        strength = intensity;
         phaseTime = time;
         phaseSpeed = speed;
+        effect.prepare(base, intensity, time - start, speed);
+        for (int row = 0; row < SAMPLES_Y; row++) {
+            float y = (row + .5f) / SAMPLES_Y;
+            for (int column = 0; column < SAMPLES_X; column++) {
+                float x = (column + .5f) / SAMPLES_X;
+                pixels[row * SAMPLES_X + column] = effect.sample(x, y, x * w, y * h);
+            }
+        }
+        bitmap.setPixels(pixels, 0, SAMPLES_X, 0, 0, SAMPLES_X, SAMPLES_Y);
         if (blur != null) blur.invalidate();
-    }
-
-    private static final class Glow {
-        private final float centerX, centerY, travelX, travelY, size, period, offset;
-        private float x, y, radius;
-        private RadialGradient shader;
-
-        Glow(float centerX, float centerY, float travelX, float travelY, float size,
-             float period, float offset) {
-            this.centerX = centerX;
-            this.centerY = centerY;
-            this.travelX = travelX;
-            this.travelY = travelY;
-            this.size = size;
-            this.period = period;
-            this.offset = offset;
-        }
-
-        void updateShader(float extent, int color) {
-            radius = extent * size;
-            int rgb = color & 0xffffff;
-            int alpha = color >>> 24;
-            shader = new RadialGradient(0, 0, radius, new int[]{
-                    color, (Math.round(alpha * .51f) << 24) | rgb,
-                    (Math.round(alpha * .12f) << 24) | rgb, rgb
-            }, FALLOFF, Shader.TileMode.CLAMP);
-        }
-
-        void move(float width, float height, long elapsed, long duration, Matrix translation) {
-            long cycle = Math.round(duration * period);
-            double angle = (Math.floorMod(elapsed, cycle) / (double) cycle + offset) * 2 * Math.PI;
-            x = width * (centerX + travelX * (float) Math.sin(angle));
-            y = height * (centerY + travelY * (float) Math.cos(angle));
-            translation.setTranslate(x, y);
-            shader.setLocalMatrix(translation);
-        }
     }
 }
