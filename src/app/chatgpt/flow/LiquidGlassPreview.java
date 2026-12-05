@@ -43,7 +43,7 @@ final class LiquidGlassPreview {
         "  float line=1.0-smoothstep(px*0.45,px*2.0,abs(d+px));\n" +
         "  float shine=line*(0.10+0.38*light+0.18*echo)+edge*edge*0.10*light;\n" +
         "  rgb=mix(rgb,half3(1.0),half(clamp(shine+optical.w*edge*0.10,0.0,0.75)));\n" +
-        "  half a=half(clamp((edge*0.58+line*0.36)*(1.0-smoothstep(0.0,px,d)),0.0,0.96));\n" +
+        "  half a=half(clamp((edge*0.22+line*0.42)*(1.0-smoothstep(0.0,px,d)),0.0,0.96));\n" +
         "  return half4(rgb*a,a);\n" +
         "}\n";
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
