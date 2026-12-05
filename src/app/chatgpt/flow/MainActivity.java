@@ -184,16 +184,29 @@ public final class MainActivity extends Activity {
     private void about(LinearLayout parent) {
         ui.section(parent, "ChatGPT Flow");
         LinearLayout module = ui.group(parent);
+        projectLink(module, "作者", "NorthWolf8192", "https://github.com/NorthWolf8192");
+        ui.divider(module);
         ui.info(module, "模块版本", BuildInfo.VERSION);
         ui.divider(module);
         ui.info(module, "支持的 ChatGPT 版本", "1.2026.307 / 1.2026.314 / 1.2026.321 / 1.2026.328");
         ui.divider(module);
-        ui.link(module, "GitHub 项目", null, () -> launch(new Intent(Intent.ACTION_VIEW, Uri.parse(PROJECT))));
-        ui.section(parent, "使用方法");
-        LinearLayout install = ui.group(parent);
-        ui.info(install, "启用并设置作用域", "在 LSPosed 启用此模块，作用域只勾选 ChatGPT。");
-        ui.divider(install);
-        ui.info(install, "重新加载", "强行停止 ChatGPT 后重新打开。需要 LSPosed API 102。");
+        projectLink(module, "GitHub 项目", null, PROJECT);
+        ui.section(parent, "特别鸣谢");
+        LinearLayout credits = ui.group(parent);
+        projectLink(credits, "Miuix", "OS3 背景着色器和配色预设 · Apache 2.0",
+                "https://github.com/compose-miuix-ui/miuix");
+        ui.divider(credits);
+        projectLink(credits, "libxposed API", "现代 Xposed 模块接口",
+                "https://github.com/libxposed/api");
+        ui.divider(credits);
+        projectLink(credits, "libxposed Service", "外观设置同步和框架通信",
+                "https://github.com/libxposed/service");
+        ui.divider(credits);
+        projectLink(credits, "LSPosed", "模块运行框架", "https://github.com/LSPosed/LSPosed");
+    }
+
+    private void projectLink(LinearLayout group, String name, String detail, String url) {
+        ui.link(group, name, detail, () -> launch(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
     }
 
     private void showPreview(LinearLayout parent, int height) {
