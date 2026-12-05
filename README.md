@@ -1,5 +1,7 @@
 # ChatGPT 流光背景 · Flow
 
+<img src="package/res/drawable-xxxhdpi/ic_flow_foreground.png" width="160" alt="ChatGPT Flow 彩色交织图标">
+
 为 ChatGPT Android 添加循环流光彩色背景和可调磨砂材质的 LSPosed 模块。
 
 [下载最新正式版](https://github.com/NorthWolf8192/ChatGPT-Flow/releases/latest) · [更新记录](CHANGELOG.md)
