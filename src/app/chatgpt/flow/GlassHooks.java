@@ -1103,6 +1103,7 @@ final class GlassHooks {
         if(node!=null)try{invalidate.invoke(null,node);}catch(Throwable ignored){}
         module.glassWake();
     }
+    void pauseLiquid(){resetLiquidDrag();liquidSamples.clear();}
     void resetLiquidDrag(){
         Object old=liquidNode.get();
         liquidNode.clear();liquidHeld=false;liquidDrag.reset();
@@ -1112,7 +1113,7 @@ final class GlassHooks {
     }
     void frame(long time){
         liquidDrag.step(SystemClock.uptimeMillis());
-        if(!liquidHeld && !liquidDrag.active() && liquidNode.get()!=null)resetLiquidDrag();
+        if(liquidOverlay!=null && (liquidNode.get()==null || !module.glassNodeAttached(liquidNode.get()) || (!liquidHeld && !liquidDrag.active())))resetLiquidDrag();
         if(liquidOverlay!=null)liquidOverlay.refresh();
         if(module.glassConfigured() && liquidOverlay==null && android.os.Build.VERSION.SDK_INT>=33){
             for(Map.Entry<Object,RectF> entry:liquidTargets.entrySet()){
