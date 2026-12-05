@@ -9,8 +9,8 @@ public final class SeparatedFooterGeometry {
                 || density<=0 || w<180*density || h<28*density || h>180*density)return null;
         float horizontal=Math.min(10*density,w*.08f);
         float vertical=Math.min(5*density,h*.12f);
-        return new float[]{left+horizontal,top+vertical,right-horizontal,bottom-vertical,
-            Math.min(26*density,(h-2*vertical)*.5f)};
+        // The navigation material is a rectangle; the input retains its own rounded outline.
+        return new float[]{left+horizontal,top+vertical,right-horizontal,bottom-vertical};
     }
     public static boolean flatBacking(int role,boolean shaped,float width,float height,float density){
         return !shaped && density>0 && width>=180*density && height>0

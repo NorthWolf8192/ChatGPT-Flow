@@ -994,15 +994,17 @@ final class GlassHooks {
                 float[] b=SeparatedFooterGeometry.navigation(rect.left,rect.top,rect.right,rect.bottom,density);
                 if(b!=null){
                     navigationShape.set(b[0],b[1],b[2],b[3]);
-                    boolean handled=controlMaterial.draw(canvas,navigationShape,b[4],b[4],c.x,c.y,
+                    boolean handled=controlMaterial.draw(canvas,navigationShape,0,0,c.x,c.y,
                             backdrop,viewportWidth,viewportHeight,base,color,module.glassSpeed(),
-                            module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),false);
+                            module.glassStrength(),frameTime,density,module.glassBlur(),Math.round(module.glassTint()*.8f),false);
                     if(handled){
                         navigationOutline.setShader(null);
                         navigationOutline.setStyle(Paint.Style.STROKE);
                         navigationOutline.setStrokeWidth(Math.max(1f,.65f*density));
                         navigationOutline.setColor(Palette.isDark(base)?0x38ffffff:0x32000000);
-                        canvas.drawRoundRect(navigationShape,b[4],b[4],navigationOutline);
+                        // Deliberately no side or bottom border: only a subtle top separator.
+                        float lineY=navigationShape.top+navigationOutline.getStrokeWidth()*.5f;
+                        canvas.drawLine(navigationShape.left,lineY,navigationShape.right,lineY,navigationOutline);
                     }
                     return handled;
                 }

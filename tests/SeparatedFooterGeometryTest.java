@@ -9,7 +9,7 @@ class SeparatedFooterGeometryTest {
         ok(b!=null,"normal navigation");
         near(b[0],20,"horizontal inset");near(b[1],10,"top gap");
         near(b[2],760,"right inset");near(b[3],110,"bottom gap");
-        ok(b[4]<=50,"radius fits");
+        ok(b.length==4,"rectangular navigation bounds without corner radius");
         ok(SeparatedFooterGeometry.navigation(0,0,40,100,2)==null,"reject small controls");
         ok(SeparatedFooterGeometry.navigation(0,0,780,400,2)==null,"reject full-height host");
         ok(SeparatedFooterGeometry.flatBacking(GlassPolicy.COMPOSER_BACKING,false,780,120,2),"remove shared backing");
