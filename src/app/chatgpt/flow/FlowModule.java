@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
 import android.database.Cursor;
@@ -35,19 +36,22 @@ public final class FlowModule extends XposedModule {
     private final RenderSession renderSession=new RenderSession();
     private long animationTime=SystemClock.uptimeMillis();
     private boolean scheduled, observerRegistered, lifecycleRegistered, versionOk = true;
-    private volatile boolean enabled = true;
-    private volatile boolean glassEnabled = true;
-    private volatile boolean footerFrosted = true;
-    private volatile int glassBlur=22,glassTint=38;
+    private volatile AppearanceSettings settings = AppearanceSettings.DEFAULTS;
+    private SharedPreferences remoteSettings;
+    private boolean hasRemoteSettings;
+    private final SharedPreferences.OnSharedPreferenceChangeListener remoteListener = (prefs, key) -> {
+        if (key == null || AppearanceSettings.REMOTE_KEY.equals(key)) {
+            handler.post(() -> {
+                if (readRemoteSettings()) refreshSettings();
+            });
+        }
+    };
     private GlassHooks glass;
-    private volatile boolean imeCompat;
     private boolean imeVisible, imeUpdateScheduled;
     private int latestChatBase = 0xff212121;
     private final ImeWindowCompat imeWindow = new ImeWindowCompat();
     private WeakReference<View> observedDecor = new WeakReference<>(null);
     private ViewTreeObserver.OnGlobalLayoutListener imeListener;
-    private volatile int speed = 55, strength = 70;
-    private BackgroundTheme backgroundTheme = BackgroundTheme.CLASSIC;
     private WeakReference<Activity> activity = new WeakReference<>(null);
     private ComposeSymbols symbols;
     private DrawBehindAdapter drawBehind;
@@ -68,6 +72,7 @@ public final class FlowModule extends XposedModule {
 
     @Override public void onPackageReady(XposedModuleInterface.PackageReadyParam param) {
         if (!"com.openai.chatgpt".equals(param.getPackageName()) || !installed.compareAndSet(false, true)) return;
+        connectRemoteSettings();
         try {
             ClassLoader loader = param.getClassLoader();
             symbols = ComposeSymbols.select(loader);
@@ -271,7 +276,7 @@ public final class FlowModule extends XposedModule {
 
     private boolean imeCompatActive() {
         Activity a = activity.get();
-        return imeCompat && enabled && versionOk && renderSession.isResumed() && imeVisible
+        return settings.imeCompat && settings.enabled && versionOk && renderSession.isResumed() && imeVisible
                 && a != null && a.hasWindowFocus() && (chatAttached() || glass!=null && glass.hasHomeSurface());
     }
 
@@ -308,7 +313,7 @@ public final class FlowModule extends XposedModule {
             imeUpdateScheduled = false;
             try {
                 Activity a = activity.get();
-                imeWindow.update(a == null ? null : a.getWindow(), imeCompatActive(), latestChatBase, glassSpeed(), glassStrength(), backgroundTheme);
+                imeWindow.update(a == null ? null : a.getWindow(), imeCompatActive(), latestChatBase, glassSpeed(), glassStrength(), backgroundTheme());
             } catch (Throwable error) { logOnce("Cannot extend IME backing background", error); }
         });
     }
@@ -390,12 +395,12 @@ public final class FlowModule extends XposedModule {
                     float width = Float.intBitsToFloat((int)(size >>> 32));
                     float height = Float.intBitsToFloat((int)size);
                     long time=animationTime;
-                    renderer.setTheme(backgroundTheme);
-                    renderer.drawAt(canvas, width, height, base, background, enabled && versionOk, glassSpeed(), glassStrength(),time);
+                    renderer.setTheme(backgroundTheme());
+                    renderer.drawAt(canvas, width, height, base, background, settings.enabled && versionOk, glassSpeed(), glassStrength(),time);
                     latestChatBase = base;
                     trackNode(scopeNode.get(scope));
                     if(glass!=null)glass.backdrop(renderer,width,height,base,scopeNode.get(scope),time);
-                    if (imeCompat && imeVisible && !imeWindow.isActive()) requestImeUpdate();
+                    if (settings.imeCompat && imeVisible && !imeWindow.isActive()) requestImeUpdate();
                 } catch (Throwable error) { logOnce("Cannot draw conversation flow", error); }
                 return unit;
             });
@@ -410,8 +415,8 @@ public final class FlowModule extends XposedModule {
         schedule();
     }
     private void schedule() {
-        if (renderSession.isResumed() && enabled && glassStrength() > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
-            scheduled = true; handler.postDelayed(tick, backgroundTheme.frameDelayMillis());
+        if (renderSession.isResumed() && settings.enabled && glassStrength() > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
+            scheduled = true; handler.postDelayed(tick, backgroundTheme().frameDelayMillis());
         }
     }
     private final Runnable tick = new Runnable() {
@@ -423,7 +428,7 @@ public final class FlowModule extends XposedModule {
             if(glass!=null && glassFrameActive())glass.frame(animationTime);
             if (imeWindow.isActive()) {
                 if (!imeCompatActive()) requestImeUpdate();
-                else imeWindow.redraw(latestChatBase, glassSpeed(), glassStrength(), backgroundTheme);
+                else imeWindow.redraw(latestChatBase, glassSpeed(), glassStrength(), backgroundTheme());
             }
             schedule();
         }
@@ -446,19 +451,15 @@ public final class FlowModule extends XposedModule {
             versionOk = actual == symbols.build;
             if (!versionOk) log(5, TAG, "ChatGPT build " + actual + " does not match Compose mapping " + symbols.build);
             Context context = a.getApplicationContext();
-            readSettings(context);
             if (!observerRegistered) {
                 context.getContentResolver().registerContentObserver(SettingsProvider.URI, false, new ContentObserver(handler) {
                     @Override public void onChange(boolean selfChange) {
-                        readSettings(context);
-                        if (renderSession.isResumed()) {
-                            redraw(); schedule(); requestImeUpdate();
-                            if(glass!=null)glass.changed();
-                        }
+                        if (readProviderSettings(context)) refreshSettings();
                     }
                 });
                 observerRegistered = true;
             }
+            if (!hasRemoteSettings) readProviderSettings(context);
         } catch (Throwable error) { logOnce("Using default visual preferences", error); }
         // A paused Compose render node may keep its display list without drawing again.
         // Revive the retained nodes before expiry so returning to the app restarts the flow.
@@ -468,30 +469,44 @@ public final class FlowModule extends XposedModule {
         recoverForeground(true);
         redraw(); schedule();
     }
-    private void readSettings(Context context) {
-        Cursor cursor = null;
+    private void connectRemoteSettings() {
         try {
-            cursor = context.getContentResolver().query(SettingsProvider.URI, null, null, null, null);
-            if (cursor != null && cursor.moveToFirst()) {
-                enabled = cursor.getInt(0) != 0;
-                speed = Palette.clamp(cursor.getInt(1), 1, 100);
-                strength = Palette.clamp(cursor.getInt(2), 0, 100);
-                int theme = cursor.getColumnIndex(BackgroundTheme.KEY);
-                backgroundTheme = BackgroundTheme.resolve(theme < 0 ? 0 : cursor.getInt(theme),
-                        android.os.Build.VERSION.SDK_INT);
-                int compat = cursor.getColumnIndex("ime_compat");
-                imeCompat = compat >= 0 && cursor.getInt(compat) != 0;
-                int g=cursor.getColumnIndex("glass_enabled");
-                glassEnabled=g<0 || cursor.getInt(g)!=0;
-                int blur=cursor.getColumnIndex("glass_blur");
-                glassBlur=blur<0?22:Palette.clamp(cursor.getInt(blur),0,60);
-                int tint=cursor.getColumnIndex("glass_tint");
-                glassTint=tint<0?38:Palette.clamp(cursor.getInt(tint),0,100);
-                int footer=cursor.getColumnIndex("footer_frosted");
-                footerFrosted=footer<0 || cursor.getInt(footer)!=0;
-            }
-        } catch (Throwable error) { logOnce("Settings provider unavailable; using defaults", error); }
-        finally { if (cursor != null) cursor.close(); }
+            remoteSettings = getRemotePreferences(SettingsProvider.PREFS);
+            remoteSettings.registerOnSharedPreferenceChangeListener(remoteListener);
+            readRemoteSettings();
+        } catch (RuntimeException unavailable) {
+            // Keep the provider path for frameworks without remote preferences.
+        }
+    }
+
+    private boolean readRemoteSettings() {
+        Object encoded = remoteSettings.getAll().get(AppearanceSettings.REMOTE_KEY);
+        AppearanceSettings saved = encoded instanceof String
+                ? AppearanceSettings.decode((String) encoded, android.os.Build.VERSION.SDK_INT) : null;
+        hasRemoteSettings = saved != null;
+        if (!hasRemoteSettings) return false;
+        settings = saved;
+        return true;
+    }
+
+    private boolean readProviderSettings(Context context) {
+        try (Cursor cursor = context.getContentResolver().query(SettingsProvider.URI, null, null, null, null)) {
+            if (cursor == null || !cursor.moveToFirst()) return false;
+            settings = AppearanceSettings.fromColumns(key -> {
+                int column = cursor.getColumnIndex(key);
+                return column < 0 || cursor.isNull(column) ? Integer.MIN_VALUE : cursor.getInt(column);
+            }, android.os.Build.VERSION.SDK_INT);
+            return true;
+        } catch (RuntimeException error) {
+            logOnce("Settings provider unavailable", error);
+            return false;
+        }
+    }
+
+    private void refreshSettings() {
+        if (!renderSession.isResumed()) return;
+        redraw(); schedule(); requestImeUpdate();
+        if (glass != null) glass.changed();
     }
     private void logOnce(String message, Throwable error) {
         if (errorsLogged.add(message)) log(6, TAG, message, error);
@@ -503,10 +518,10 @@ public final class FlowModule extends XposedModule {
     }
     void glassDeopt(Method method) { deoptimize(method); }
     void glassError(String message,Throwable error) { logOnce(message,error); }
-    boolean glassConfigured() { return renderSession.visualsAllowed(enabled,glassEnabled,versionOk); }
-    boolean footerFrostedConfigured(){return renderSession.visualsAllowed(enabled,footerFrosted,versionOk);}
+    boolean glassConfigured() { return renderSession.visualsAllowed(settings.enabled,settings.glassEnabled,versionOk); }
+    boolean footerFrostedConfigured(){return renderSession.visualsAllowed(settings.enabled,settings.footerFrosted,versionOk);}
     boolean glassFrameActive(){return glassConfigured() || footerFrostedConfigured();}
-    boolean glassCollecting() { return renderSession.visualsAllowed(enabled,true,versionOk); }
+    boolean glassCollecting() { return renderSession.visualsAllowed(settings.enabled,true,versionOk); }
     boolean glassBottomScrimActive(){return glassCollecting() && chatAttached();}
     boolean glassSceneActive() {
         Activity a=activity.get();
@@ -517,11 +532,11 @@ public final class FlowModule extends XposedModule {
         catch(Throwable ignored){return false;}
     }
     void glassWake(){schedule();}
-    BackgroundTheme backgroundTheme() { return backgroundTheme; }
-    int glassSpeed() { return speed; }
-    int glassStrength() { return strength; }
-    int glassBlur() { return glassBlur; }
-    int glassTint() { return glassTint; }
+    BackgroundTheme backgroundTheme() { return settings.theme; }
+    int glassSpeed() { return settings.speed; }
+    int glassStrength() { return settings.strength; }
+    int glassBlur() { return settings.blur; }
+    int glassTint() { return settings.tint; }
     int glassTheme(Object composer)throws Exception{
         Object theme=themeColors.invoke(null,composer);
         return (int)(themeBackground.getLong(themeGroup.get(theme))>>>32);

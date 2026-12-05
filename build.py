@@ -20,6 +20,8 @@ TOOLS=ROOT/'tools';TOOLS.mkdir(exist_ok=True)
 URLS={
  'android.jar':'https://repo.maven.apache.org/maven2/com/google/android/android/4.1.1.4/android-4.1.1.4.jar',
  'xposed.aar':'https://repo.maven.apache.org/maven2/io/github/libxposed/api/102.0.0/api-102.0.0.aar',
+ 'xposed-service.aar':'https://repo.maven.apache.org/maven2/io/github/libxposed/service/102.0.0/service-102.0.0.aar',
+ 'xposed-interface.aar':'https://repo.maven.apache.org/maven2/io/github/libxposed/interface/102.0.0/interface-102.0.0.aar',
  'r8.jar':'https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.7.18/r8-8.7.18.jar',
  'apktool.jar':'https://github.com/iBotPeaches/Apktool/releases/download/v2.12.1/apktool_2.12.1.jar',
  'signer.jar':'https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar'}
@@ -28,23 +30,27 @@ for n,url in URLS.items():
  if not p.exists():
   print('Downloading',n,flush=True)
   p.write_bytes(urllib.request.urlopen(url,timeout=120).read())
-with zipfile.ZipFile(TOOLS/'xposed.aar') as z:(TOOLS/'xposed.jar').write_bytes(z.read('classes.jar'))
+for dependency in ('xposed', 'xposed-service', 'xposed-interface'):
+ with zipfile.ZipFile(TOOLS/(dependency+'.aar')) as z:
+  (TOOLS/(dependency+'.jar')).write_bytes(z.read('classes.jar'))
 classes=ROOT/'classes';classes.mkdir(exist_ok=True)
-cp=str(TOOLS/'android.jar')+':'+str(TOOLS/'xposed.jar')
+cp=os.pathsep.join(str(TOOLS/name) for name in ('android.jar','xposed.jar','xposed-service.jar','xposed-interface.jar'))
 def run(*args):subprocess.run([str(x) for x in args],cwd=ROOT,check=True)
 run('java',ROOT/'Compile.java','-source','8','-target','8','-encoding','UTF-8','-cp',cp,'-d',classes,*sorted((ROOT/'src').rglob('*.java')))
 run('java','--class-path',classes,ROOT/'tests/PaletteTest.java')
 run('java','--class-path',classes,ROOT/'tests/BackgroundThemeTest.java')
 with tempfile.TemporaryDirectory() as test_classes:
- run('java',ROOT/'Compile.java','-cp',classes,'-d',test_classes,ROOT/'tests/MiuixOs3Test.java')
- run('java','-cp',os.pathsep.join([str(classes),test_classes]),'app.chatgpt.flow.MiuixOs3Test')
+ package_tests=('AppearanceSettingsTest','MiuixOs3Test')
+ run('java',ROOT/'Compile.java','-cp',classes,'-d',test_classes,*(ROOT/'tests'/(test+'.java') for test in package_tests))
+ for test in package_tests:
+  run('java','-cp',os.pathsep.join([str(classes),test_classes]),'app.chatgpt.flow.'+test)
 run('java','--class-path',classes,ROOT/'tests/GlassPolicyTest.java')
 run('java','--class-path',classes,ROOT/'tests/RenderSessionTest.java')
 run('java','--class-path',classes,ROOT/'tests/FooterGradientRegistryTest.java')
 run('java','--class-path',classes,ROOT/'tests/FooterFrostedGeometryTest.java')
 with zipfile.ZipFile(ROOT/'classes.jar','w') as z:
  for p in classes.rglob('*.class'):z.write(p,p.relative_to(classes))
-run('java','-cp',TOOLS/'r8.jar','com.android.tools.r8.D8','--min-api','32','--lib',TOOLS/'android.jar','--classpath',TOOLS/'xposed.jar','--output',ROOT/'package',ROOT/'classes.jar')
+run('java','-cp',TOOLS/'r8.jar','com.android.tools.r8.D8','--min-api','32','--lib',TOOLS/'android.jar','--classpath',TOOLS/'xposed.jar','--output',ROOT/'package',ROOT/'classes.jar',TOOLS/'xposed-service.jar',TOOLS/'xposed-interface.jar')
 assets=ROOT/'package/assets';assets.mkdir(exist_ok=True)
 with zipfile.ZipFile(assets/'module-source.zip','w',zipfile.ZIP_DEFLATED) as z:
  selected=[ROOT/n for n in ['Compile.java','build.py','README.md','CHANGELOG.md','LICENSE','.gitignore','package/AndroidManifest.xml','package/apktool.yml']]
