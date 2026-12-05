@@ -41,6 +41,12 @@ final class GlassHooks {
     private final Map<Object,FooterFrostedRenderer> footerMaterials=new WeakHashMap<>();
     private final Map<Object,Integer> kinds=new WeakHashMap<>();
     private final GlassRenderer controlMaterial=new GlassRenderer();
+    private final Map<Object,RectF> liquidTargets=new WeakHashMap<>();
+    private final LiquidDrag liquidDrag=new LiquidDrag();
+    private WeakReference<Object> liquidNode=new WeakReference<>(null);
+    private float liquidDownX,liquidDownY;
+    private boolean liquidHeld;
+    private boolean liquidTransform;
     private final Map<Object,Object> tagCallbacks=new WeakHashMap<>();
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
@@ -160,7 +166,33 @@ final class GlassHooks {
             Context c=new Context();c.previous=current.get();c.node=chain.getArg(3);c.coordinator=chain.getArg(2);
             long size=(Long)chain.getArg(1);c.width=hi(size);c.height=lo(size);
             current.set(c);
-            try{return chain.proceed();}finally{if(c.previous==null)current.remove();else current.set(c.previous);}
+            Canvas motionCanvas=null;
+            int motionSave=0;
+            if(!liquidTransform && c.node==liquidNode.get() && module.glassConfigured()){
+                try{
+                    Object wrapperArg=chain.getArg(0);
+                    if(nativeCanvas.getDeclaringClass().isInstance(wrapperArg)){
+                        motionCanvas=(Canvas)nativeCanvas.get(wrapperArg);
+                        if(motionCanvas!=null){
+                            liquidDrag.step(SystemClock.uptimeMillis());
+                            motionSave=motionCanvas.save();
+                            motionCanvas.translate(liquidDrag.x,liquidDrag.y);
+                            motionCanvas.scale(liquidDrag.scale,liquidDrag.scale,c.width*.5f,c.height*.5f);
+                            liquidTransform=true;
+                        }
+                    }
+                }catch(Throwable error){
+                    if(motionCanvas!=null && motionSave!=0)motionCanvas.restoreToCount(motionSave);
+                    motionCanvas=null;motionSave=0;
+                    module.glassError("Liquid control transform unavailable",error);
+                }
+            }
+            try{return chain.proceed();}finally{
+                if(motionCanvas!=null && motionSave!=0){
+                    motionCanvas.restoreToCount(motionSave);liquidTransform=false;
+                }
+                if(c.previous==null)current.remove();else current.set(c.previous);
+            }
         });
         Method round=wrapper.getDeclaredMethod("e",float.class,float.class,float.class,float.class,float.class,float.class,paint);
         Method circle=wrapper.getDeclaredMethod("b",float.class,long.class,paint);
@@ -187,6 +219,10 @@ final class GlassHooks {
                         Paint p=(Paint)nativePaint.get(paintObject);
                         int kind=kind(c);
                         boolean eligible=GlassPolicy.eligible(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity(),p.getColor(),Palette.isDark(base));
+                        if(kind==GlassPolicy.PLAIN_BUTTON && android.os.Build.VERSION.SDK_INT>=33 && (rx>0 || ry>0)
+                                && GlassPolicy.neutralBacking(p.getColor())){
+                            eligible=GlassPolicy.eligible(GlassPolicy.BUTTON,rect.width(),rect.height(),c.width,c.height,module.glassDensity(),p.getColor(),Palette.isDark(base));
+                        }
                         boolean container=!eligible && composerContainerFill(c,rect,p);
                         boolean shader=p.getShader()!=null && symbols.uses328Signatures()
                                 && (container || GlassPolicy.shaderPanel(kind,rect.width(),rect.height(),c.width,c.height,module.glassDensity()));
@@ -951,6 +987,14 @@ final class GlassHooks {
     }
     private boolean drawSurface(Context c,Canvas canvas,RectF rect,float rx,float ry,int color,boolean selected,Path outline)throws Exception{
         float density=module.glassDensity();
+        if(android.os.Build.VERSION.SDK_INT>=33 && (c.kind==GlassPolicy.BUTTON || c.kind==GlassPolicy.PLAIN_BUTTON
+                || c.kind==GlassPolicy.VOICE || c.kind==GlassPolicy.SWITCH || c.kind==GlassPolicy.SELECTED_TAB)
+                && rect.width()>=28*density && rect.height()>=28*density
+                && rect.width()<=280*density && rect.height()<=88*density
+                && (rx>0 || ry>0 || outline!=null)){
+            RectF hit=new RectF(rect);hit.offset(c.x,c.y);
+            liquidTargets.put(c.node,hit);
+        }
         return controlMaterial.draw(canvas,rect,rx,ry,c.x,c.y,backdrop,viewportWidth,viewportHeight,base,color,
                 module.glassSpeed(),module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),
                 selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline);
@@ -1014,11 +1058,43 @@ final class GlassHooks {
         for(WeakReference<Object> ref:live)if(module.glassNodeAttached(ref.get()))return true;
         return false;
     }
-    void liquidTouch(float x,float y,boolean down){
-        LiquidGlassPreview.touch(x-originX,y-originY,down);
+    void liquidTouch(float x,float y,int action){
+        if(android.os.Build.VERSION.SDK_INT<33)return;
+        x-=originX;y-=originY;
+        long now=SystemClock.uptimeMillis();
+        if(action==0){
+            resetLiquidDrag();
+            Object chosen=null;float area=Float.MAX_VALUE;
+            for(Map.Entry<Object,RectF> entry:liquidTargets.entrySet()){
+                RectF box=entry.getValue();
+                if(entry.getKey()!=null && box.contains(x,y) && box.width()*box.height()<area
+                        && module.glassNodeAttached(entry.getKey())){
+                    chosen=entry.getKey();area=box.width()*box.height();
+                }
+            }
+            if(chosen!=null){
+                liquidNode=new WeakReference<>(chosen);
+                liquidDownX=x;liquidDownY=y;liquidHeld=true;
+                liquidDrag.press(now);LiquidGlassPreview.touch(x,y,true);
+            }
+        }else if(action==2 && liquidHeld){
+            liquidDrag.move(x-liquidDownX,y-liquidDownY,module.glassDensity(),now);
+        }else if(action==1 || action==3){
+            liquidHeld=false;liquidDrag.release(now);LiquidGlassPreview.touch(x,y,false);
+        }
+        Object node=liquidNode.get();
+        if(node!=null)try{invalidate.invoke(null,node);}catch(Throwable ignored){}
         module.glassWake();
     }
+    void resetLiquidDrag(){
+        Object old=liquidNode.get();
+        liquidNode.clear();liquidHeld=false;liquidDrag.reset();
+        LiquidGlassPreview.touch(0,0,false);
+        if(old!=null)try{invalidate.invoke(null,old);}catch(Throwable ignored){}
+    }
     void frame(long time){
+        liquidDrag.step(SystemClock.uptimeMillis());
+        if(!liquidHeld && !liquidDrag.active())liquidNode.clear();
         frameTime=time;kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
     }
@@ -1034,6 +1110,7 @@ final class GlassHooks {
         changed();
     }
     void destroyed(){
+        resetLiquidDrag();liquidTargets.clear();
         homeSceneFrame=Long.MIN_VALUE;homeSceneAttached=false;
         navigationGradients.clear();footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())restorePopup(popup);
