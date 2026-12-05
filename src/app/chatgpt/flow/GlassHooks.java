@@ -41,6 +41,8 @@ final class GlassHooks {
     private final Map<Object,FooterFrostedRenderer> footerMaterials=new WeakHashMap<>();
     private final Map<Object,Integer> kinds=new WeakHashMap<>();
     private final GlassRenderer controlMaterial=new GlassRenderer();
+    private final Paint navigationOutline=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF navigationShape=new RectF();
     private final Map<Object,RectF> liquidTargets=new WeakHashMap<>();
     private final LiquidDrag liquidDrag=new LiquidDrag();
     private WeakReference<Object> liquidNode=new WeakReference<>(null);
@@ -385,15 +387,8 @@ final class GlassHooks {
                 }
                 if(registered || exact){
                     Object scope=chain.getArg(0);
-                    if(nativeBand && module.footerFrostedConfigured()){
-                        try{
-                            Context c=drawContext(drawNode,scope);
-                            if(inLayoutScope(c,inspectChatRoot)){
-                                FooterFrostedGeometry geometry=FooterFrostedGeometry.navigationBand(c.height,module.glassDensity());
-                                drawFrostedEdge(c,scope,c.width,geometry);
-                            }
-                        }catch(Throwable error){module.glassError("Cannot draw frosted navigation band",error);}
-                    }
+                    // The exact bar below draws its own rounded material. Do not paint
+                    // the full-width host gradient into the composer/navigation gap.
                     track(drawNode);content.invoke(scope);return null;
                 }
             }
@@ -769,7 +764,9 @@ final class GlassHooks {
             if(footer || topOwner || settings || sidebar || tabEdge)track(node);
             if(collecting && (owned || boundary)){
                 if(c!=null)track(c.node);
-                if((owned || mainEdge) && module.footerFrostedConfigured()){
+                boolean separatedBottom=modern && edge==2 && !settings && !sidebar
+                        && (footer || mainEdge || boundary && chatRoot);
+                if((owned || mainEdge) && module.footerFrostedConfigured() && !separatedBottom){
                     try{
                         Object scope=chain.getArg(0);
                         if(c==null || c.node!=node)c=drawContext(node,scope);
@@ -830,7 +827,9 @@ final class GlassHooks {
                             -(Integer)bottom.invoke(navigation.get(brush),scope);
                     FooterFrostedGeometry geometry=FooterFrostedGeometry.insetBand(c.height,band.getFloat(brush),
                             module.glassDensity(),offset);
-                    if(module.footerFrostedConfigured())drawFrostedEdge(c,scope,c.width,geometry);
+                    // This broad scaffold inset otherwise joins the composer and navigation.
+                    if(module.footerFrostedConfigured() && !inLayoutScope(c,inspectChatRoot))
+                        drawFrostedEdge(c,scope,c.width,geometry);
                 }catch(Throwable error){module.glassError("Cannot draw frosted inset band",error);}
                 return unit;
             });
@@ -987,6 +986,35 @@ final class GlassHooks {
     }
     private boolean drawSurface(Context c,Canvas canvas,RectF rect,float rx,float ry,int color,boolean selected,Path outline)throws Exception{
         float density=module.glassDensity();
+        if(symbols.uses328Signatures()){
+            int role=kind(c);
+            boolean shaped=outline!=null || rx>0 || ry>0;
+            if(role==GlassPolicy.NAVIGATION_BAR
+                    && GlassPolicy.navigationBarSurface(rect.width(),rect.height(),c.width,c.height,density)){
+                float[] b=SeparatedFooterGeometry.navigation(rect.left,rect.top,rect.right,rect.bottom,density);
+                if(b!=null){
+                    navigationShape.set(b[0],b[1],b[2],b[3]);
+                    boolean handled=controlMaterial.draw(canvas,navigationShape,b[4],b[4],c.x,c.y,
+                            backdrop,viewportWidth,viewportHeight,base,color,module.glassSpeed(),
+                            module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),false);
+                    if(handled){
+                        navigationOutline.setShader(null);
+                        navigationOutline.setStyle(Paint.Style.STROKE);
+                        navigationOutline.setStrokeWidth(Math.max(1f,.65f*density));
+                        navigationOutline.setColor(Palette.isDark(base)?0x38ffffff:0x32000000);
+                        canvas.drawRoundRect(navigationShape,b[4],b[4],navigationOutline);
+                    }
+                    return handled;
+                }
+                return true;
+            }
+            // Remove only the broad flat backing, not the rounded input field or its text.
+            if(SeparatedFooterGeometry.flatBacking(role,shaped,rect.width(),rect.height(),density)
+                    && (role!=GlassPolicy.INPUT || inLayoutScope(c,inspectChatRoot)))return true;
+            if(!shaped && c.composerContainer!=null && !c.composerContainer.isEmpty()
+                    && (role==GlassPolicy.NONE || role==GlassPolicy.INPUT || role==GlassPolicy.COMPOSER_BACKING
+                        || role==GlassPolicy.NAVIGATION_HOST))return true;
+        }
         if(android.os.Build.VERSION.SDK_INT>=33 && (c.kind==GlassPolicy.BUTTON || c.kind==GlassPolicy.PLAIN_BUTTON
                 || c.kind==GlassPolicy.VOICE || c.kind==GlassPolicy.SWITCH || c.kind==GlassPolicy.SELECTED_TAB)
                 && rect.width()>=28*density && rect.height()>=28*density
