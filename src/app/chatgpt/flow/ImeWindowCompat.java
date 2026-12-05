@@ -32,9 +32,10 @@ final class ImeWindowCompat {
 
     boolean isActive() { return active; }
 
-    void update(Window target, boolean use, int base, int speed, int strength) {
+    void update(Window target, boolean use, int base, int speed, int strength, BackgroundTheme theme) {
         if (window.get() != target) restore();
         if (!use || target == null) { restore(); return; }
+        backdrop.renderer.setTheme(theme);
         backdrop.base = base; backdrop.speed = speed; backdrop.strength = strength;
         if (!active) {
             window = new WeakReference<>(target);
@@ -50,8 +51,9 @@ final class ImeWindowCompat {
         backdrop.invalidateSelf();
     }
 
-    void redraw(int base, int speed, int strength) {
+    void redraw(int base, int speed, int strength, BackgroundTheme theme) {
         if (!active) return;
+        backdrop.renderer.setTheme(theme);
         backdrop.base = base; backdrop.speed = speed; backdrop.strength = strength;
         backdrop.invalidateSelf();
     }

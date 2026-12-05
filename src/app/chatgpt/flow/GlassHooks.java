@@ -965,7 +965,8 @@ final class GlassHooks {
         View view=(View)owner;
         if(view.getWidth()<=0 || view.getHeight()<=0)return;
         int[] screen={0,0};view.getLocationOnScreen(screen);
-        backdrop=new FlowRenderer();viewportWidth=view.getWidth();viewportHeight=view.getHeight();
+        backdrop=new FlowRenderer();backdrop.setTheme(module.backgroundTheme());
+        viewportWidth=view.getWidth();viewportHeight=view.getHeight();
         originX=screen[0];originY=screen[1];frameTime=SystemClock.uptimeMillis();
         module.glassWake();
     }
@@ -1018,6 +1019,7 @@ final class GlassHooks {
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
     }
     void changed(){
+        if(backdrop!=null)backdrop.setTheme(module.backgroundTheme());
         homeSceneFrame=Long.MIN_VALUE;
         kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())applyPopup(popup);

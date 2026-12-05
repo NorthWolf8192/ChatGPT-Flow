@@ -47,6 +47,7 @@ public final class FlowModule extends XposedModule {
     private WeakReference<View> observedDecor = new WeakReference<>(null);
     private ViewTreeObserver.OnGlobalLayoutListener imeListener;
     private volatile int speed = 55, strength = 70;
+    private BackgroundTheme backgroundTheme = BackgroundTheme.CLASSIC;
     private WeakReference<Activity> activity = new WeakReference<>(null);
     private ComposeSymbols symbols;
     private DrawBehindAdapter drawBehind;
@@ -307,7 +308,7 @@ public final class FlowModule extends XposedModule {
             imeUpdateScheduled = false;
             try {
                 Activity a = activity.get();
-                imeWindow.update(a == null ? null : a.getWindow(), imeCompatActive(), latestChatBase, speed, strength);
+                imeWindow.update(a == null ? null : a.getWindow(), imeCompatActive(), latestChatBase, glassSpeed(), glassStrength(), backgroundTheme);
             } catch (Throwable error) { logOnce("Cannot extend IME backing background", error); }
         });
     }
@@ -389,7 +390,8 @@ public final class FlowModule extends XposedModule {
                     float width = Float.intBitsToFloat((int)(size >>> 32));
                     float height = Float.intBitsToFloat((int)size);
                     long time=animationTime;
-                    renderer.drawAt(canvas, width, height, base, background, enabled && versionOk, speed, strength,time);
+                    renderer.setTheme(backgroundTheme);
+                    renderer.drawAt(canvas, width, height, base, background, enabled && versionOk, glassSpeed(), glassStrength(),time);
                     latestChatBase = base;
                     trackNode(scopeNode.get(scope));
                     if(glass!=null)glass.backdrop(renderer,width,height,base,scopeNode.get(scope),time);
@@ -408,8 +410,8 @@ public final class FlowModule extends XposedModule {
         schedule();
     }
     private void schedule() {
-        if (renderSession.isResumed() && enabled && strength > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
-            scheduled = true; handler.postDelayed(tick, 33);
+        if (renderSession.isResumed() && enabled && glassStrength() > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
+            scheduled = true; handler.postDelayed(tick, backgroundTheme.frameDelayMillis());
         }
     }
     private final Runnable tick = new Runnable() {
@@ -421,7 +423,7 @@ public final class FlowModule extends XposedModule {
             if(glass!=null && glassFrameActive())glass.frame(animationTime);
             if (imeWindow.isActive()) {
                 if (!imeCompatActive()) requestImeUpdate();
-                else imeWindow.redraw(latestChatBase, speed, strength);
+                else imeWindow.redraw(latestChatBase, glassSpeed(), glassStrength(), backgroundTheme);
             }
             schedule();
         }
@@ -474,6 +476,9 @@ public final class FlowModule extends XposedModule {
                 enabled = cursor.getInt(0) != 0;
                 speed = Palette.clamp(cursor.getInt(1), 1, 100);
                 strength = Palette.clamp(cursor.getInt(2), 0, 100);
+                int theme = cursor.getColumnIndex(BackgroundTheme.KEY);
+                backgroundTheme = BackgroundTheme.resolve(theme < 0 ? 0 : cursor.getInt(theme),
+                        android.os.Build.VERSION.SDK_INT);
                 int compat = cursor.getColumnIndex("ime_compat");
                 imeCompat = compat >= 0 && cursor.getInt(compat) != 0;
                 int g=cursor.getColumnIndex("glass_enabled");
@@ -512,6 +517,7 @@ public final class FlowModule extends XposedModule {
         catch(Throwable ignored){return false;}
     }
     void glassWake(){schedule();}
+    BackgroundTheme backgroundTheme() { return backgroundTheme; }
     int glassSpeed() { return speed; }
     int glassStrength() { return strength; }
     int glassBlur() { return glassBlur; }
