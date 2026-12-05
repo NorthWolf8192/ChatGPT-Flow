@@ -43,6 +43,7 @@ final class GlassHooks {
     private final GlassRenderer controlMaterial=new GlassRenderer();
     private final Paint navigationOutline=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF navigationShape=new RectF();
+    private final ThreadLocal<Boolean> navigationHostPainted=new ThreadLocal<>();
     private final Map<Object,RectF> liquidTargets=new WeakHashMap<>();
     private final LiquidDrag liquidDrag=new LiquidDrag();
     private WeakReference<Object> liquidNode=new WeakReference<>(null);
@@ -387,9 +388,25 @@ final class GlassHooks {
                 }
                 if(registered || exact){
                     Object scope=chain.getArg(0);
-                    // The exact bar below draws its own rounded material. Do not paint
-                    // the full-width host gradient into the composer/navigation gap.
-                    track(drawNode);content.invoke(scope);return null;
+                    track(drawNode);
+                    boolean painted=false;
+                    if(module.glassConfigured()){
+                        try{
+                            Context c=drawContext(drawNode,scope);
+                            ensureBackdrop(c);locate(c);
+                            float d=module.glassDensity();
+                            float[] b=SeparatedFooterGeometry.host(c.width,c.height,c.x,viewportWidth,d);
+                            if(b!=null && ready(GlassPolicy.NAVIGATION_BAR)){
+                                painted=drawNavigationBand(canvas(scope),c,b,d);
+                            }
+                        }catch(Throwable error){module.glassError("Cannot draw full-width navigation material",error);}
+                    }
+                    Boolean previous=navigationHostPainted.get();
+                    if(painted)navigationHostPainted.set(true);
+                    try{content.invoke(scope);}finally{
+                        if(previous==null)navigationHostPainted.remove();else navigationHostPainted.set(previous);
+                    }
+                    return null;
                 }
             }
             return chain.proceed();
@@ -991,22 +1008,11 @@ final class GlassHooks {
             boolean shaped=outline!=null || rx>0 || ry>0;
             if(role==GlassPolicy.NAVIGATION_BAR
                     && GlassPolicy.navigationBarSurface(rect.width(),rect.height(),c.width,c.height,density)){
-                float[] b=SeparatedFooterGeometry.navigation(rect.left,rect.top,rect.right,rect.bottom,density);
+                if(Boolean.TRUE.equals(navigationHostPainted.get()))return true;
+                float[] b=SeparatedFooterGeometry.host(rect.width(),rect.height(),c.x+rect.left,viewportWidth,density);
                 if(b!=null){
-                    navigationShape.set(b[0],b[1],b[2],b[3]);
-                    boolean handled=controlMaterial.draw(canvas,navigationShape,0,0,c.x,c.y,
-                            backdrop,viewportWidth,viewportHeight,base,color,module.glassSpeed(),
-                            module.glassStrength(),frameTime,density,module.glassBlur(),Math.round(module.glassTint()*.8f),false);
-                    if(handled){
-                        navigationOutline.setShader(null);
-                        navigationOutline.setStyle(Paint.Style.STROKE);
-                        navigationOutline.setStrokeWidth(Math.max(1f,.65f*density));
-                        navigationOutline.setColor(Palette.isDark(base)?0x38ffffff:0x32000000);
-                        // Deliberately no side or bottom border: only a subtle top separator.
-                        float lineY=navigationShape.top+navigationOutline.getStrokeWidth()*.5f;
-                        canvas.drawLine(navigationShape.left,lineY,navigationShape.right,lineY,navigationOutline);
-                    }
-                    return handled;
+                    b[0]+=rect.left;b[1]+=rect.top;b[2]+=rect.left;b[3]+=rect.top;
+                    return drawNavigationBand(canvas,c,b,density);
                 }
                 return true;
             }
@@ -1028,6 +1034,25 @@ final class GlassHooks {
         return controlMaterial.draw(canvas,rect,rx,ry,c.x,c.y,backdrop,viewportWidth,viewportHeight,base,color,
                 module.glassSpeed(),module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),
                 selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline);
+    }
+    private boolean drawNavigationBand(Canvas canvas,Context c,float[] b,float density){
+        navigationShape.set(b[0],b[1],b[2],b[3]);
+        boolean handled=controlMaterial.draw(canvas,navigationShape,0,0,c.x,c.y,
+                backdrop,viewportWidth,viewportHeight,base,Palette.isDark(base)?0xff212121:0xffffffff,
+                module.glassSpeed(),module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),false);
+        if(handled){
+            // Full-width translucent surface with a visible but subdued neutral tint.
+            navigationOutline.setShader(null);
+            navigationOutline.setStyle(Paint.Style.FILL);
+            navigationOutline.setColor(Palette.isDark(base)?0x44232b42:0x42ffffff);
+            canvas.drawRect(navigationShape,navigationOutline);
+            navigationOutline.setStyle(Paint.Style.STROKE);
+            navigationOutline.setStrokeWidth(Math.max(1f,.65f*density));
+            navigationOutline.setColor(Palette.isDark(base)?0x38ffffff:0x32000000);
+            float lineY=navigationShape.top+navigationOutline.getStrokeWidth()*.5f;
+            canvas.drawLine(navigationShape.left,lineY,navigationShape.right,lineY,navigationOutline);
+        }
+        return handled;
     }
     private boolean ready(int kind){return backdrop!=null && viewportWidth>0 && viewportHeight>0 && module.glassConfigured();}
     // Work mode and a cold-start drawer may be drawn before a conversation scaffold exists.

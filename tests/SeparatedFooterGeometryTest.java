@@ -7,8 +7,11 @@ class SeparatedFooterGeometryTest {
     public static void main(String[] args){
         float[] b=SeparatedFooterGeometry.navigation(0,0,780,120,2);
         ok(b!=null,"normal navigation");
-        near(b[0],20,"horizontal inset");near(b[1],10,"top gap");
-        near(b[2],760,"right inset");near(b[3],110,"bottom gap");
+        near(b[0],0,"full width left");near(b[1],-16,"top expansion");
+        near(b[2],780,"full width right");near(b[3],136,"bottom expansion");
+        float[] host=SeparatedFooterGeometry.host(760,80,10,780,2);
+        ok(host!=null,"host bounds");near(host[0],-10,"viewport aligned left");near(host[2],770,"viewport aligned right");near(host[3]-host[1],128,"minimum 64dp height");
+        ok(SeparatedFooterGeometry.host(100,80,300,780,2)==null,"reject selected tab host");
         ok(b.length==4,"rectangular navigation bounds without corner radius");
         ok(SeparatedFooterGeometry.navigation(0,0,40,100,2)==null,"reject small controls");
         ok(SeparatedFooterGeometry.navigation(0,0,780,400,2)==null,"reject full-height host");

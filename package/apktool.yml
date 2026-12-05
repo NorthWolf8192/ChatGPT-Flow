@@ -9,8 +9,8 @@ sdkInfo:
 packageInfo:
   forcedPackageId: 127
 versionInfo:
-  versionCode: 54
-  versionName: 1.0.48-liquid.preview.2.2
+  versionCode: 55
+  versionName: 1.0.48-liquid.preview.2.3
 doNotCompress:
 - arsc
 - dex
