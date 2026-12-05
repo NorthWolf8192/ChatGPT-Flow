@@ -429,7 +429,7 @@ public final class FlowModule extends XposedModule {
     }
     private void schedule() {
         if (renderSession.isResumed() && settings.enabled && glassStrength() > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
-            scheduled = true; handler.postDelayed(tick, backgroundTheme().frameDelayMillis());
+            scheduled = true; handler.postDelayed(tick, glass!=null && glass.liquidAnimating()?16L:backgroundTheme().frameDelayMillis());
         }
     }
     private final Runnable tick = new Runnable() {
