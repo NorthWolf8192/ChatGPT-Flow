@@ -198,7 +198,7 @@ public final class FlowModule extends XposedModule {
     }
 
     private void pauseRendering(){
-        if(glass!=null)glass.resetLiquidDrag();
+        if(glass!=null)glass.pauseLiquid();
         renderSession.pause();scheduled=false;handler.removeCallbacks(tick);imeWindow.restore();
     }
 
