@@ -92,4 +92,9 @@ final class MiuixOs3Shader {
             "        color += (10.0 / 255.0) * gradientNoise(fragCoord.xy) - (5.0 / 255.0);\n" +
             "        return vec4(color.rgb * color.a, color.a);\n" +
             "    }\n";
+
+    // Glass surfaces can extend past the scene when an inset or the IME resizes it.
+    static final String CLAMPED_SOURCE = SOURCE.replace("vec4 main(vec2 fragCoord){",
+            "vec4 main(vec2 fragCoord){\n"
+            + "        fragCoord = clamp(fragCoord, vec2(0.0), uResolution);");
 }

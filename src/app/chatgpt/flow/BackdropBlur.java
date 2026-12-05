@@ -12,6 +12,7 @@ final class BackdropBlur {
     private final Object node;
     private boolean dirty = true;
     private float appliedRadius = -1;
+    private int sampleLeft, sampleTop, sampleRight, sampleBottom;
 
     BackdropBlur() throws ReflectiveOperationException {
         node = Api.CONSTRUCTOR.newInstance("ChatGPTFlowBackdropBlur");
@@ -23,6 +24,18 @@ final class BackdropBlur {
 
     void draw(Canvas canvas, FlowRenderer scene, float width, float height, float radius, RectF bounds)
             throws ReflectiveOperationException {
+        // Grow the shared recording to cover menus and panels outside the resized chat viewport.
+        int nextLeft = Math.min(sampleLeft, (int) Math.floor(bounds.left / DOWNSAMPLE));
+        int nextTop = Math.min(sampleTop, (int) Math.floor(bounds.top / DOWNSAMPLE));
+        int nextRight = Math.max(sampleRight, (int) Math.ceil(Math.max(width, bounds.right) / DOWNSAMPLE));
+        int nextBottom = Math.max(sampleBottom, (int) Math.ceil(Math.max(height, bounds.bottom) / DOWNSAMPLE));
+        if (nextLeft != sampleLeft || nextTop != sampleTop || nextRight != sampleRight || nextBottom != sampleBottom) {
+            sampleLeft = nextLeft;
+            sampleTop = nextTop;
+            sampleRight = nextRight;
+            sampleBottom = nextBottom;
+            dirty = true;
+        }
         float scaledRadius = radius / DOWNSAMPLE;
         if (scaledRadius != appliedRadius) {
             Object effect = Api.CREATE_BLUR.invoke(null, scaledRadius, scaledRadius, Shader.TileMode.CLAMP);
@@ -33,10 +46,10 @@ final class BackdropBlur {
         if (dirty) {
             // Include the neighboring pixels needed by the kernel, including at screen edges.
             int padding = Math.max(1, (int) Math.ceil(3 * scaledRadius));
-            int left = -padding;
-            int top = -padding;
-            int right = (int) Math.ceil(width / DOWNSAMPLE) + padding;
-            int bottom = (int) Math.ceil(height / DOWNSAMPLE) + padding;
+            int left = sampleLeft - padding;
+            int top = sampleTop - padding;
+            int right = sampleRight + padding;
+            int bottom = sampleBottom + padding;
             Api.POSITION.invoke(node, left, top, right, bottom);
             Canvas recording = (Canvas) Api.BEGIN.invoke(node, right - left, bottom - top);
             try {
@@ -50,11 +63,6 @@ final class BackdropBlur {
             dirty = false;
         }
 
-        // Popup windows can extend outside the padded chat viewport.
-        if (bounds.left < -3 * radius || bounds.top < -3 * radius
-                || bounds.right > width + 3 * radius || bounds.bottom > height + 3 * radius) {
-            scene.drawScene(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
-        }
         int save = canvas.save();
         try {
             canvas.scale(DOWNSAMPLE, DOWNSAMPLE);
