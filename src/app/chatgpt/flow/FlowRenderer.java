@@ -86,11 +86,11 @@ public final class FlowRenderer {
     }
 
     void drawLiquidRim(Canvas canvas, RectF bounds, float corner, float density,
-                       float w,float h,int base,int intensity,long time,int speed,Shader realScene) {
+                       float w,float h,int base,int intensity,long time,int speed) {
         prepare(w,h,base,intensity,time,speed);
         Shader input=theme==BackgroundTheme.MIUIX
                 ? (os3Shader==null?null:os3Shader.shader) : background;
-        liquid.draw(canvas,bounds,corner,density,realScene==null?input:realScene,base,realScene==null?strength/100f:1f,realScene!=null);
+        liquid.draw(canvas,bounds,corner,density,input,base,strength/100f,false);
     }
 
     void drawScene(Canvas canvas, float left, float top, float right, float bottom) {
