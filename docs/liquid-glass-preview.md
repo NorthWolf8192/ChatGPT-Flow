@@ -1,6 +1,6 @@
 # Liquid Glass experimental preview
 
-References: https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/engine.ts (blob 4bc0db781272fc6697fe35e4310e7cedfaf6234a). The AGSL implementation is independently adapted to the existing background shader. No chat content is captured. Android 13+; otherwise original frost. The press spring modulates optical sampling, not layout. Menu cohesion is not implemented. The experimental APK uses a separate application ID; disable the stable module while testing.
+References: https://github.com/bilalgursen/liquid-glass/blob/main/src/components/liquid-glass/engine.ts (blob 4bc0db781272fc6697fe35e4310e7cedfaf6234a). The AGSL implementation is independently adapted to the existing background shader. Preview 3 uses rate-limited, half-resolution PixelCopy samples around supported controls to refract nearby window content. Samples remain in memory, are cleared on pause, and secure windows are skipped. No files, logs, or network transmission of pixels. Android 13+; otherwise original frost. Preview 3 records the active draw subtree into a window overlay RenderNode, using the existing spring for visual translation and scaling. Hit testing remains in the original Compose layout. Actual rendering is device-dependent. Menu cohesion is not implemented. The experimental APK uses a separate application ID; disable the stable module while testing.
 
 ## Upstream license
 
