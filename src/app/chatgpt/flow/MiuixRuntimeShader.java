@@ -5,7 +5,7 @@ import android.os.Build;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
-/** Binds the original AGSL to the Android SDK at runtime. */
+/** Binds the Miuix AGSL and its edge sampling to the Android SDK at runtime. */
 final class MiuixRuntimeShader {
     private static final float[] ZERO = {0f};
     private static final float[] ONE = {1f};
@@ -18,7 +18,7 @@ final class MiuixRuntimeShader {
 
     MiuixRuntimeShader() throws ReflectiveOperationException {
         if (Build.VERSION.SDK_INT < 33) throw new ClassNotFoundException("RuntimeShader requires Android 13");
-        shader = (Shader) Api.CONSTRUCTOR.newInstance(MiuixOs3Shader.SOURCE);
+        shader = (Shader) Api.CONSTRUCTOR.newInstance(MiuixOs3Shader.CLAMPED_SOURCE);
         set("uTranslateY", ZERO);
         set("uAlphaMulti", ONE);
         set("uPointRadiusMulti", ONE);

@@ -24,4 +24,6 @@ The Android adapter uses RuntimeShader. The default About page profile supplies
 the full-size bounds, surface colors, point positions, saturation, lighting and
 the four-stage palette cycle. The Miuix theme defaults to one second per second and 100% opacity. Adjustments to its speed and opacity are stored independently from the classic theme.
 The Android Canvas and frame-clock adapters connect the effect to ChatGPT's
-background and its existing glass layers. This theme needs Android 13 or newer.
+background and its existing glass layers. The runtime shader repeats the nearest
+backdrop edge when a glass surface extends outside the viewport. This theme
+needs Android 13 or newer.

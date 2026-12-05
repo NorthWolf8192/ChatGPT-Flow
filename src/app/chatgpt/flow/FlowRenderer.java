@@ -89,16 +89,10 @@ public final class FlowRenderer {
             fill(canvas, left, top, right, bottom,
                     os3Shader == null ? base : Palette.mixOpaque(base, MiuixOs3Backdrop.surface(Palette.isDark(base)), strength));
             if (os3Shader == null) return;
-            int save = canvas.save();
-            try {
-                canvas.clipRect(0, 0, width, height);
-                paint.setColor(0xffffffff);
-                paint.setAlpha(Math.round(strength * 255f / 100f));
-                paint.setShader(os3Shader.shader);
-                canvas.drawRect(left, top, right, bottom, paint);
-            } finally {
-                canvas.restoreToCount(save);
-            }
+            paint.setColor(0xffffffff);
+            paint.setAlpha(Math.round(strength * 255f / 100f));
+            paint.setShader(os3Shader.shader);
+            canvas.drawRect(left, top, right, bottom, paint);
             return;
         }
         paint.setColor(0xffffffff);
