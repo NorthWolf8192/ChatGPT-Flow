@@ -35,8 +35,7 @@ final class LiquidGlassPreview {
         "  n=n/max(length(n),0.001);\n" +
         "  float band=min(min(h.x,h.y)*0.85,16.0*optical.y);\n" +
         "  float edge=1.0-smoothstep(0.0,max(band,px),max(-d,0.0));\n" +
-        "  float2 bend=n*edge*edge*optical.y*(28.0+8.0*optical.w);
-\n" +
+        "  float2 bend=n*edge*edge*optical.y*(28.0+8.0*optical.w);\n" +
         "  if(sampled>0.5) bend=n*(max(-d,0.0)+optical.y*(3.0+18.0*edge));\n" +
         "  float2 at=p;\n" +
         "  half3 rgb=half3(scene.eval(at+bend*1.16).r,scene.eval(at+bend).g,scene.eval(at+bend*0.84).b);\n" +
