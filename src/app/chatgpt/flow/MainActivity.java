@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     }
 
     private SharedPreferences prefs;
+    private SettingsSync settingsSync;
     private SettingsViews ui;
     private Page page = Page.HOME;
     private final int[] offsets = new int[Page.values().length];
@@ -44,6 +45,7 @@ public final class MainActivity extends Activity {
         ui = new SettingsViews(this, dark);
         prefs = getSharedPreferences(SettingsProvider.PREFS, 0);
         PreferenceMigration.importOnce(this, prefs);
+        settingsSync = SettingsSync.connect(prefs);
         setSystemBars(dark);
         if (saved != null) {
             int index = Palette.clamp(saved.getInt("page", 0), 0, Page.values().length - 1);
@@ -243,6 +245,7 @@ public final class MainActivity extends Activity {
     }
 
     private void changed() {
+        settingsSync.publish();
         getContentResolver().notifyChange(SettingsProvider.URI, null);
         if (preview != null) preview.invalidate();
     }

@@ -28,8 +28,8 @@
 ## 安装
 
 1. 从 [GitHub Releases](https://github.com/NorthWolf8192/ChatGPT-Flow/releases/latest) 下载并安装 `ChatGPT-Flow-版本号.apk`。已安装正式版可直接覆盖升级。
-2. 打开模块 App，调整外观参数。
-3. 在 LSPosed 中启用「ChatGPT 流光背景」，作用域选择 ChatGPT。
+2. 在 LSPosed 中启用「ChatGPT 流光背景」，作用域选择 ChatGPT。
+3. 安装或升级后打开一次模块 App，调整外观参数并同步到 LSPosed。
 4. 强行停止 ChatGPT，再重新打开。
 
 ### 从主题测试版升级
@@ -41,7 +41,7 @@
 1.0.14 使用新包名和独立发布签名，会作为新的 App 安装。
 保留旧版 `app.chatgpt.flow`，首次打开新版时会尝试读取旧模块的外观设置；
 完成导入后，在 LSPosed 禁用旧版并启用新版，避免两个模块同时绘制。
-新版的参数通过只读 ContentProvider 向目标进程提供。
+1.0.45 起，ChatGPT 启动时优先读取 LSPosed 保存的外观参数，模块 App 进程退出后仍可读取。旧配置会在更新后首次打开模块 App 时同步。
 
 ## 外观参数
 
@@ -92,4 +92,4 @@ GitHub Actions 为 PR 和 `main` 构建调试 APK。`main` 上的新模块版本
 模块设置界面的布局风格参考 [OShin](https://github.com/suqi8/OShin)，使用独立编写的原生 View 实现。
 感谢 libxposed、LSPosed、apktool、R8 与 uber-apk-signer。
 
-模块源码采用 [MIT License](LICENSE)。移植的 Miuix 背景代码采用 [Apache License 2.0](docs/miuix-background-LICENSE.txt)，见 [来源与修改](docs/miuix-background.md)。本项目由 NorthWolf8192 维护，与 OpenAI 无关联。
+模块源码采用 [MIT License](LICENSE)。移植的 Miuix 背景代码与 libxposed Service 采用 Apache 2.0，见 [Miuix 来源与修改](docs/miuix-background.md) 和 [libxposed Service](https://github.com/libxposed/service/tree/102.0.0)。本项目由 NorthWolf8192 维护，与 OpenAI 无关联。

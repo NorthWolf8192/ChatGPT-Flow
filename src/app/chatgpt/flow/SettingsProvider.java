@@ -21,21 +21,25 @@ public final class SettingsProvider extends ContentProvider {
     static int strength(SharedPreferences prefs, BackgroundTheme theme) {
         return Palette.clamp(prefs.getInt(theme.strengthKey, theme.defaultStrength), 0, 100);
     }
-    @Override public boolean onCreate() { return true; }
-    @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
-        if (!URI.equals(uri)) throw new IllegalArgumentException("Unknown URI");
-        SharedPreferences p = getContext().getSharedPreferences(PREFS, 0);
+    static AppearanceSettings snapshot(SharedPreferences p) {
         BackgroundTheme theme = theme(p);
-        MatrixCursor c = new MatrixCursor(new String[]{"enabled", "speed", "strength", "ime_compat", "glass_enabled", "glass_blur", "glass_tint", "footer_frosted", BackgroundTheme.KEY});
-        c.addRow(new Object[]{p.getBoolean("enabled", true) ? 1 : 0,
+        return new AppearanceSettings(new int[]{p.getBoolean("enabled", true) ? 1 : 0,
                 speed(p, theme),
                 strength(p, theme),
                 p.getBoolean("ime_compat", false) ? 1 : 0,
                 p.getBoolean("glass_enabled", true) ? 1 : 0,
-                Palette.clamp(p.getInt("glass_blur",22),0,60),
-                Palette.clamp(p.getInt("glass_tint",38),0,100),
-                p.getBoolean("footer_frosted",true)?1:0,
-                theme.id});
+                p.getInt("glass_blur", 22),
+                p.getInt("glass_tint", 38),
+                p.getBoolean("footer_frosted", true) ? 1 : 0,
+                theme.id}, android.os.Build.VERSION.SDK_INT);
+    }
+    @Override public boolean onCreate() { return true; }
+    @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
+        if (!URI.equals(uri)) throw new IllegalArgumentException("Unknown URI");
+        int[] values = snapshot(getContext().getSharedPreferences(PREFS, 0)).values();
+        MatrixCursor c = new MatrixCursor(AppearanceSettings.COLUMNS);
+        MatrixCursor.RowBuilder row = c.newRow();
+        for (int value : values) row.add(value);
         c.setNotificationUri(getContext().getContentResolver(), URI);
         return c;
     }
