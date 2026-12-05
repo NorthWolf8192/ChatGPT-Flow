@@ -544,6 +544,7 @@ public final class FlowModule extends XposedModule {
         try{return node!=null && nodeAttached.getBoolean(nodeOwner.get(node));}
         catch(Throwable ignored){return false;}
     }
+    Activity glassActivity(){return activity.get();}
     void glassWake(){schedule();}
     BackgroundTheme backgroundTheme() { return settings.theme; }
     int glassSpeed() { return settings.speed; }
