@@ -1014,6 +1014,10 @@ final class GlassHooks {
         for(WeakReference<Object> ref:live)if(module.glassNodeAttached(ref.get()))return true;
         return false;
     }
+    void liquidTouch(float x,float y,boolean down){
+        LiquidGlassPreview.touch(x-originX,y-originY,down);
+        module.glassWake();
+    }
     void frame(long time){
         frameTime=time;kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
