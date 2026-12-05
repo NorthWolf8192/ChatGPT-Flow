@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
 /**
  * Experimental Android optical rim. Inspired by bilalgursen/liquid-glass
  * (MIT, engine.ts, edge-normal refraction / dispersion / rim lighting).
- * Reimplemented in AGSL for the module's own backdrop; never reads chat content.
+ * AGSL samples a short-lived surrounding window crop or the module backdrop.
  */
 final class LiquidGlassPreview {
     private static final String SOURCE =
@@ -20,6 +20,7 @@ final class LiquidGlassPreview {
         "uniform float4 box;\n" +
         "uniform float4 optical;\n" + // corner, density, theme strength, press
         "uniform float3 baseColor;\n" +
+        "uniform float sampled;\n" +
         "float sd(float2 p, float2 h, float r) {\n" +
         "  float2 q=abs(p)-h+r;\n" +
         "  return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r;\n" +
@@ -32,18 +33,20 @@ final class LiquidGlassPreview {
         "  float px=max(1.0,optical.y*0.55);\n" +
         "  float2 n=float2(sd(p-center+float2(px,0),h,r)-sd(p-center-float2(px,0),h,r),sd(p-center+float2(0,px),h,r)-sd(p-center-float2(0,px),h,r));\n" +
         "  n=n/max(length(n),0.001);\n" +
-        "  float band=min(min(h.x,h.y)*0.72,13.0*optical.y);\n" +
+        "  float band=min(min(h.x,h.y)*0.85,16.0*optical.y);\n" +
         "  float edge=1.0-smoothstep(0.0,max(band,px),max(-d,0.0));\n" +
-        "  float2 bend=-n*edge*edge*optical.y*(10.0+4.0*optical.w);\n" +
-        "  float2 at=center+(p-center)*(1.0-0.035*optical.w);\n" +
-        "  half3 rgb=half3(scene.eval(at+bend*1.10).r,scene.eval(at+bend).g,scene.eval(at+bend*0.90).b);\n" +
+        "  float2 bend=n*edge*edge*optical.y*(28.0+8.0*optical.w);
+\n" +
+        "  if(sampled>0.5) bend=n*(max(-d,0.0)+optical.y*(3.0+18.0*edge));\n" +
+        "  float2 at=p;\n" +
+        "  half3 rgb=half3(scene.eval(at+bend*1.16).r,scene.eval(at+bend).g,scene.eval(at+bend*0.84).b);\n" +
         "  rgb=mix(half3(baseColor),rgb,half(optical.z));\n" +
         "  float light=clamp(dot(n,float2(-0.707,-0.707)),0.0,1.0);\n" +
         "  float echo=clamp(dot(n,float2(0.707,0.707)),0.0,1.0);\n" +
         "  float line=1.0-smoothstep(px*0.45,px*2.0,abs(d+px));\n" +
         "  float shine=line*(0.10+0.38*light+0.18*echo)+edge*edge*0.10*light;\n" +
         "  rgb=mix(rgb,half3(1.0),half(clamp(shine+optical.w*edge*0.10,0.0,0.75)));\n" +
-        "  half a=half(clamp((edge*0.22+line*0.42)*(1.0-smoothstep(0.0,px,d)),0.0,0.96));\n" +
+        "  half a=half(clamp((edge*edge*0.90+line*0.22)*(1.0-smoothstep(0.0,px,d)),0.0,0.96));\n" +
         "  return half4(rgb*a,a);\n" +
         "}\n";
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -68,7 +71,7 @@ final class LiquidGlassPreview {
         }
         if(Math.abs(target-amount)<0.001f && Math.abs(velocity)<0.01f){amount=target;velocity=0;}
     }
-    boolean draw(Canvas canvas,RectF box,float corner,float density,Shader input,int base,float strength) {
+    boolean draw(Canvas canvas,RectF box,float corner,float density,Shader input,int base,float strength,boolean sampled) {
         if(unavailable || Build.VERSION.SDK_INT<33 || input==null || !canvas.isHardwareAccelerated()
             || box.isEmpty() || corner<=0 || strength<=0) return false;
         try {
@@ -78,6 +81,7 @@ final class LiquidGlassPreview {
             step();
             float press=box.contains(x,y)?Math.max(0f,Math.min(1.2f,amount)):0f;
             Api.FLOAT.invoke(shader,"optical",new float[]{corner,density,strength,press});
+            Api.FLOAT.invoke(shader,"sampled",new float[]{sampled?1f:0f});
             Api.FLOAT.invoke(shader,"baseColor",new float[]{((base>>16)&255)/255f,((base>>8)&255)/255f,(base&255)/255f});
             paint.setShader(shader);
             canvas.drawRect(box,paint);
