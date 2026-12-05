@@ -142,8 +142,8 @@ public final class FlowModule extends XposedModule {
                     if(isMainActivity(chain.getThisObject()) && glassConfigured()){
                         android.view.MotionEvent event=(android.view.MotionEvent)chain.getArg(0);
                         int action=event.getActionMasked();
-                        if(glass!=null && (action==0 || action==1 || action==3)){
-                            glass.liquidTouch(event.getRawX(),event.getRawY(),action==0);
+                        if(glass!=null && (action==0 || action==1 || action==2 || action==3)){
+                            glass.liquidTouch(event.getRawX(),event.getRawY(),action);
                         }
                     }
                     return chain.proceed();
@@ -198,6 +198,7 @@ public final class FlowModule extends XposedModule {
     }
 
     private void pauseRendering(){
+        if(glass!=null)glass.resetLiquidDrag();
         renderSession.pause();scheduled=false;handler.removeCallbacks(tick);imeWindow.restore();
     }
 
