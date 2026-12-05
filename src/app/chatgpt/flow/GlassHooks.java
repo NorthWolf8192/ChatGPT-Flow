@@ -48,7 +48,9 @@ final class GlassHooks {
     private boolean liquidHeld;
     private boolean liquidTransform;
     private LiquidDragOverlay liquidOverlay;
-    private final LiquidSceneSample liquidSamples=new LiquidSceneSample();
+    private final GpuLiquidScene gpuScene=new GpuLiquidScene();
+    private final Map<Object,GpuLiquidScene.Lens> gpuTargets=new WeakHashMap<>();
+    private final Map<Object,Long> gpuSeen=new WeakHashMap<>();
     private final Map<Object,Object> tagCallbacks=new WeakHashMap<>();
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
@@ -997,7 +999,7 @@ final class GlassHooks {
     }
     private boolean drawSurface(Context c,Canvas canvas,RectF rect,float rx,float ry,int color,boolean selected,Path outline)throws Exception{
         float density=module.glassDensity();
-        android.graphics.Shader realScene=null;
+        boolean gpuLens=false;
         if(android.os.Build.VERSION.SDK_INT>=33 && (c.kind==GlassPolicy.BUTTON || c.kind==GlassPolicy.PLAIN_BUTTON
                 || c.kind==GlassPolicy.VOICE || c.kind==GlassPolicy.SWITCH || c.kind==GlassPolicy.SELECTED_TAB)
                 && rect.width()>=28*density && rect.height()>=28*density
@@ -1005,11 +1007,23 @@ final class GlassHooks {
                 && (rx>0 || ry>0 || outline!=null)){
             RectF hit=new RectF(rect);hit.offset(c.x,c.y);
             liquidTargets.put(c.node,hit);
-            realScene=liquidSamples.shader(c.node,hit);
+            Object owner=layoutOwner.get(layout.get(c.coordinator));
+            if(module.glassStrength()>0 && owner instanceof View && gpuScene.prepare(module.glassActivity())
+                    && gpuScene.owns((View)owner)
+                    && (gpuTargets.containsKey(c.node) || gpuTargets.size()<GpuLiquidScene.MAX_LENSES)){
+                float corner=outline==null?Math.min(rx,ry):Math.min(hit.width(),hit.height())*.30f;
+                if(corner>0){
+                    gpuTargets.put(c.node,new GpuLiquidScene.Lens(hit,corner,c.x+c.width*.5f,c.y+c.height*.5f,
+                            density,Math.min(.10f,module.glassTint()*.001f),false));
+                    gpuSeen.put(c.node,SystemClock.uptimeMillis());
+                    gpuLens=true;
+                }
+            }
         }
+        if(gpuLens)return true;
         return controlMaterial.draw(canvas,rect,rx,ry,c.x,c.y,backdrop,viewportWidth,viewportHeight,base,color,
                 module.glassSpeed(),module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),
-                selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline,realScene);
+                selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline);
     }
     private boolean ready(int kind){return backdrop!=null && viewportWidth>0 && viewportHeight>0 && module.glassConfigured();}
     // Work mode and a cold-start drawer may be drawn before a conversation scaffold exists.
@@ -1103,7 +1117,7 @@ final class GlassHooks {
         if(node!=null)try{invalidate.invoke(null,node);}catch(Throwable ignored){}
         module.glassWake();
     }
-    void pauseLiquid(){resetLiquidDrag();liquidSamples.clear();}
+    void pauseLiquid(){resetLiquidDrag();gpuScene.clear();gpuTargets.clear();gpuSeen.clear();}
     void resetLiquidDrag(){
         Object old=liquidNode.get();
         liquidNode.clear();liquidHeld=false;liquidDrag.reset();
@@ -1115,29 +1129,49 @@ final class GlassHooks {
         liquidDrag.step(SystemClock.uptimeMillis());
         if(liquidOverlay!=null && (liquidNode.get()==null || !module.glassNodeAttached(liquidNode.get()) || (!liquidHeld && !liquidDrag.active())))resetLiquidDrag();
         if(liquidOverlay!=null)liquidOverlay.refresh();
-        if(module.glassConfigured() && liquidOverlay==null && android.os.Build.VERSION.SDK_INT>=33){
-            for(Map.Entry<Object,RectF> entry:liquidTargets.entrySet()){
-                Object key=entry.getKey();
-                if(key!=null && module.glassNodeAttached(key))liquidSamples.request(module.glassActivity(),key,entry.getValue(),originX,originY,module.glassDensity());
-            }
-        }else if(!module.glassConfigured())liquidSamples.clear();
+        updateGpuScene();
         frameTime=time;kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
     }
+    private void updateGpuScene(){
+        if(!module.glassConfigured() || module.glassStrength()<=0 || !gpuScene.prepare(module.glassActivity())){
+            gpuScene.clear();gpuTargets.clear();gpuSeen.clear();return;
+        }
+        long now=SystemClock.uptimeMillis();
+        ArrayList<GpuLiquidScene.Lens> lenses=new ArrayList<>();
+        Object active=liquidNode.get();
+        Iterator<Map.Entry<Object,GpuLiquidScene.Lens>> it=gpuTargets.entrySet().iterator();
+        while(it.hasNext()){
+            Map.Entry<Object,GpuLiquidScene.Lens> entry=it.next();
+            Object node=entry.getKey();Long seen=gpuSeen.get(node);
+            if(node==null || !module.glassNodeAttached(node) || seen==null || now-seen>1200){
+                it.remove();gpuSeen.remove(node);continue;
+            }
+            GpuLiquidScene.Lens lens=entry.getValue();
+            if(node==active && liquidOverlay!=null)lenses.add(0,lens.moved(liquidDrag));
+            else lenses.add(lens);
+        }
+        if(!gpuScene.update(lenses,originX,originY)){
+            gpuTargets.clear();gpuSeen.clear();
+            module.glassError("GPU liquid scene unavailable",new IllegalStateException("RenderEffect initialization or update failed"));
+        }
+    }
+    boolean liquidAnimating(){return liquidOverlay!=null || liquidHeld || liquidDrag.active();}
     void changed(){
+        if(!module.glassConfigured() || module.glassStrength()<=0)pauseLiquid();
         if(backdrop!=null)backdrop.setTheme(module.backgroundTheme());
         homeSceneFrame=Long.MIN_VALUE;
         kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())applyPopup(popup);
     }
     void foreground(){
-        liquidSamples.clear();
+        pauseLiquid();
         kinds.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.reset();
         changed();
     }
     void destroyed(){
-        resetLiquidDrag();liquidTargets.clear();liquidSamples.clear();
+        pauseLiquid();liquidTargets.clear();
         homeSceneFrame=Long.MIN_VALUE;homeSceneAttached=false;
         navigationGradients.clear();footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())restorePopup(popup);
