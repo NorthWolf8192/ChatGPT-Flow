@@ -137,6 +137,18 @@ public final class FlowModule extends XposedModule {
                 if (isMainActivity(chain.getThisObject())) destroyRendering((Activity)chain.getThisObject());
                 return chain.proceed();
             });
+            try {
+                hook(Activity.class.getDeclaredMethod("dispatchTouchEvent",android.view.MotionEvent.class)).intercept(chain -> {
+                    if(isMainActivity(chain.getThisObject()) && glassConfigured()){
+                        android.view.MotionEvent event=(android.view.MotionEvent)chain.getArg(0);
+                        int action=event.getActionMasked();
+                        if(glass!=null && (action==0 || action==1 || action==3)){
+                            glass.liquidTouch(event.getRawX(),event.getRawY(),action==0);
+                        }
+                    }
+                    return chain.proceed();
+                });
+            }catch(Throwable error){logOnce("Liquid glass touch feedback unavailable",error);}
             installLifecycleRecovery(loader);
             log(4, TAG, "ChatGPT Flow " + BuildInfo.VERSION + " initialized for ChatGPT build " + symbols.build + " (API 102).");
         } catch (Throwable error) {
