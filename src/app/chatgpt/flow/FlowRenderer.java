@@ -26,6 +26,7 @@ public final class FlowRenderer {
     private boolean os3Unavailable;
     private final BackdropClock os3Clock = new BackdropClock();
     private BackdropBlur blur;
+    private final LiquidGlassPreview liquid = new LiquidGlassPreview();
     private boolean blurUnavailable;
     private float width, height;
     private int base, strength = -1;
@@ -82,6 +83,14 @@ public final class FlowRenderer {
             }
         }
         drawScene(canvas, bounds.left, bounds.top, bounds.right, bounds.bottom);
+    }
+
+    void drawLiquidRim(Canvas canvas, RectF bounds, float corner, float density,
+                       float w,float h,int base,int intensity,long time,int speed) {
+        prepare(w,h,base,intensity,time,speed);
+        Shader input=theme==BackgroundTheme.MIUIX
+                ? (os3Shader==null?null:os3Shader.shader) : background;
+        liquid.draw(canvas,bounds,corner,density,input,base,strength/100f);
     }
 
     void drawScene(Canvas canvas, float left, float top, float right, float bottom) {

@@ -40,7 +40,7 @@ run('java',ROOT/'Compile.java','-source','8','-target','8','-encoding','UTF-8','
 run('java','--class-path',classes,ROOT/'tests/PaletteTest.java')
 run('java','--class-path',classes,ROOT/'tests/BackgroundThemeTest.java')
 with tempfile.TemporaryDirectory() as test_classes:
- package_tests=('AppearanceSettingsTest','MiuixOs3Test')
+ package_tests=('AppearanceSettingsTest','MiuixOs3Test','LiquidDragTest')
  run('java',ROOT/'Compile.java','-cp',classes,'-d',test_classes,*(ROOT/'tests'/(test+'.java') for test in package_tests))
  for test in package_tests:
   run('java','-cp',os.pathsep.join([str(classes),test_classes]),'app.chatgpt.flow.'+test)
@@ -48,6 +48,7 @@ run('java','--class-path',classes,ROOT/'tests/GlassPolicyTest.java')
 run('java','--class-path',classes,ROOT/'tests/RenderSessionTest.java')
 run('java','--class-path',classes,ROOT/'tests/FooterGradientRegistryTest.java')
 run('java','--class-path',classes,ROOT/'tests/FooterFrostedGeometryTest.java')
+run('java','--class-path',classes,ROOT/'tests/SeparatedFooterGeometryTest.java')
 with zipfile.ZipFile(ROOT/'classes.jar','w') as z:
  for p in classes.rglob('*.class'):z.write(p,p.relative_to(classes))
 run('java','-cp',TOOLS/'r8.jar','com.android.tools.r8.D8','--min-api','32','--lib',TOOLS/'android.jar','--classpath',TOOLS/'xposed.jar','--output',ROOT/'package',ROOT/'classes.jar',TOOLS/'xposed-service.jar',TOOLS/'xposed-interface.jar')
