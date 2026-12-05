@@ -2,28 +2,22 @@
 
 为 ChatGPT Android 添加循环流光彩色背景和可调磨砂材质的 LSPosed 模块。
 
+[下载最新正式版](https://github.com/NorthWolf8192/ChatGPT-Flow/releases/latest) · [更新记录](CHANGELOG.md)
+
 ## 功能
 
-- Miuix OS3 流光背景，可调流动速度和色彩强度。
+- 在经典流光和 Miuix 原版之间切换。两种主题分别保存流动速度和色彩强度。
 - 按钮、输入栏、侧栏、二级菜单及设置分组的磨砂材质。
 - 聊天页、侧栏和设置页上下滚动阴影可替换为渐入磨砂。
 - 可选键盘黑色遮罩兼容，默认关闭。
 - 后台暂停动画，回到前台恢复。
-- 模块 App 提供实时预览、深浅色适配，以及带左右过渡的底部导航。
-
-## 界面
-
-模块 App 在 Android 测试环境中的渲染预览：
-
-| 概览 · 浅色 | 外观 · 深色 |
-| --- | --- |
-| ![概览](docs/images/overview-light.png) | ![外观](docs/images/appearance-dark.png) |
+- 模块 App 提供实时预览、深浅色界面和带进退场动画的独立设置页。
 
 ## 兼容性
 
 | 项目 | 要求 |
 | --- | --- |
-| Android | 12L / API 32 及以上 |
+| Android | 12L / API 32 及以上。Miuix 原版需要 Android 13 / API 33 |
 | 框架 | 支持现代 libxposed API 102 的 LSPosed |
 | 目标应用 | ChatGPT 1.2026.328（2632815）、1.2026.321（2632100、2632116、2632128、2632129）、1.2026.314（2631421、2631424、2631428、2631431、2631432）、1.2026.307（2630709、2630717、2630718） |
 | 作用域 | `com.openai.chatgpt` |
@@ -33,10 +27,14 @@
 
 ## 安装
 
-1. 从本仓库 Releases 下载并安装 APK。
+1. 从 [GitHub Releases](https://github.com/NorthWolf8192/ChatGPT-Flow/releases/latest) 下载并安装 `ChatGPT-Flow-版本号.apk`。已安装正式版可直接覆盖升级。
 2. 打开模块 App，调整外观参数。
 3. 在 LSPosed 中启用「ChatGPT 流光背景」，作用域选择 ChatGPT。
 4. 强行停止 ChatGPT，再重新打开。
+
+### 从主题测试版升级
+
+`1.0.44-preview.*` 使用独立包名。安装正式版后，在 LSPosed 停用主题测试版并启用正式版，然后重新打开 ChatGPT。此前正式版的设置会保留，测试版里的主题参数需要在正式版重新设置。
 
 ### 从早期测试版迁移
 
@@ -47,11 +45,14 @@
 
 ## 外观参数
 
+打开模块，在「背景主题」中选择样式并调整参数，页面顶部会实时预览。选择「Miuix 原版」后，可用「恢复 Miuix 原版参数」重置这一主题的速度和强度。Android 12L 自动使用经典流光。
+
 | 设置 | 默认值 | 范围 |
 | --- | --- | --- |
 | 流光背景 | 开启 | 开／关 |
+| 背景主题 | 经典流光 | 经典流光／Miuix 原版 |
 | 流动速度 | 55 | 1–100 |
-| 色彩强度 | 70% | 0–100% |
+| 色彩强度 | 经典流光 70%，Miuix 100% | 0–100% |
 | 控件磨砂材质 | 开启 | 开／关 |
 | 模糊半径 | 22 dp | 0–60 dp |
 | 材质底色浓度 | 38% | 0–100% |
@@ -80,7 +81,7 @@ python3 build.py
 构建脚本下载固定版本的 Android 编译存根、libxposed API、D8、apktool 和签名工具，运行颜色、材质策略、生命周期与几何测试。
 APK 的 `assets/module-source.zip` 附带当前模块源码。源码包不含签名密钥、密码或原版 ChatGPT APK。
 
-GitHub Actions 为合入 `main` 的适配构建调试 APK。配置仓库 Actions Secrets `FLOW_KEYSTORE_BASE64`（原发布密钥库的 Base64）和 `FLOW_KEYSTORE_PASSWORD`（签名密码）后，工作流会发布正式签名 APK 和 `SHA256SUMS`。密钥别名可通过 Actions 变量 `FLOW_KEY_ALIAS` 指定，默认值为 `chatgptflow`。
+GitHub Actions 为 PR 和 `main` 构建调试 APK。`main` 上的新模块版本通过构建后，工作流使用仓库 Actions Secrets `FLOW_KEYSTORE_BASE64` 和 `FLOW_KEYSTORE_PASSWORD` 签名，校验发布证书，并发布 APK 和 `SHA256SUMS`。密钥别名可通过 Actions 变量 `FLOW_KEY_ALIAS` 指定，默认值为 `chatgptflow`。
 
 ## 隐私与反馈
 

@@ -1,6 +1,7 @@
 package app.chatgpt.flow;
 
 import android.graphics.Canvas;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Matrix;
@@ -19,12 +20,26 @@ public final class FlowRenderer {
     private final long start = SystemClock.uptimeMillis();
     private Bitmap bitmap;
     private BitmapShader background;
+    private BackgroundTheme theme = BackgroundTheme.CLASSIC;
+    private MiuixOs3Backdrop os3;
+    private MiuixRuntimeShader os3Shader;
+    private boolean os3Unavailable;
+    private final BackdropClock os3Clock = new BackdropClock();
     private BackdropBlur blur;
     private boolean blurUnavailable;
     private float width, height;
     private int base, strength = -1;
     private long phaseTime = Long.MIN_VALUE;
     private int phaseSpeed;
+
+    void setTheme(BackgroundTheme next) {
+        if (theme == next) return;
+        theme = next;
+        os3Clock.reset();
+        phaseTime = Long.MIN_VALUE;
+        width = height = 0;
+        blur = null;
+    }
 
     public void draw(Canvas canvas, float w, float h, int base, boolean enabled,
                      int speed, int intensity) {
@@ -40,6 +55,7 @@ public final class FlowRenderer {
                        int speed, int intensity, long time) {
         if (w <= 0 || h <= 0) return;
         if (!enabled || intensity == 0) {
+            os3Clock.reset();
             fill(canvas, 0, 0, w, h, original);
             return;
         }
@@ -69,6 +85,22 @@ public final class FlowRenderer {
     }
 
     void drawScene(Canvas canvas, float left, float top, float right, float bottom) {
+        if (theme == BackgroundTheme.MIUIX) {
+            fill(canvas, left, top, right, bottom,
+                    os3Shader == null ? base : Palette.mixOpaque(base, MiuixOs3Backdrop.surface(Palette.isDark(base)), strength));
+            if (os3Shader == null) return;
+            int save = canvas.save();
+            try {
+                canvas.clipRect(0, 0, width, height);
+                paint.setColor(0xffffffff);
+                paint.setAlpha(Math.round(strength * 255f / 100f));
+                paint.setShader(os3Shader.shader);
+                canvas.drawRect(left, top, right, bottom, paint);
+            } finally {
+                canvas.restoreToCount(save);
+            }
+            return;
+        }
         paint.setColor(0xffffffff);
         paint.setShader(background);
         canvas.drawRect(left, top, right, bottom, paint);
@@ -81,24 +113,52 @@ public final class FlowRenderer {
     }
 
     private void prepare(float w, float h, int base, int intensity, long time, int speed) {
-        if (background == null) {
-            bitmap = Bitmap.createBitmap(SAMPLES_X, SAMPLES_Y, Bitmap.Config.ARGB_8888);
-            bitmap.setHasAlpha(false);
-            background = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-        }
-        if (width != w || height != h) {
-            blur = null;
-            scale.setScale(w / SAMPLES_X, h / SAMPLES_Y);
-            background.setLocalMatrix(scale);
-        }
         if (width == w && height == h && this.base == base && strength == intensity
                 && phaseTime == time && phaseSpeed == speed) return;
+        if (width != w || height != h) blur = null;
+        if (theme == BackgroundTheme.CLASSIC) prepareClassicShader(w, h);
         width = w;
         height = h;
         this.base = base;
         strength = intensity;
         phaseTime = time;
         phaseSpeed = speed;
+        if (theme == BackgroundTheme.MIUIX) updateOs3(time, speed);
+        else updateClassicPixels(w, h, base, intensity, time, speed);
+        if (blur != null) blur.invalidate();
+    }
+
+    private void prepareClassicShader(float w, float h) {
+        if (background == null) {
+            bitmap = Bitmap.createBitmap(SAMPLES_X, SAMPLES_Y, Bitmap.Config.ARGB_8888);
+            bitmap.setHasAlpha(false);
+            background = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        }
+        if (width != w || height != h) {
+            scale.setScale(w / SAMPLES_X, h / SAMPLES_Y);
+            background.setLocalMatrix(scale);
+        }
+    }
+
+    private void updateOs3(long time, int speed) {
+        if (os3Unavailable) return;
+        try {
+            if (os3Shader == null) {
+                os3Shader = new MiuixRuntimeShader();
+                os3 = new MiuixOs3Backdrop();
+            }
+            long elapsed = os3Clock.elapsedAt(time, speed);
+            float density = Resources.getSystem().getDisplayMetrics().density;
+            boolean pad = MiuixOs3Backdrop.usePad(width / density, height / density);
+            os3.update(width, height, pad, Palette.isDark(base), elapsed, BackgroundTheme.DEFAULT_SPEED);
+            os3Shader.update(os3);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {
+            os3Unavailable = true;
+            os3Shader = null;
+        }
+    }
+
+    private void updateClassicPixels(float w, float h, int base, int intensity, long time, int speed) {
         effect.prepare(base, intensity, time - start, speed);
         for (int row = 0; row < SAMPLES_Y; row++) {
             float y = (row + .5f) / SAMPLES_Y;
@@ -108,6 +168,5 @@ public final class FlowRenderer {
             }
         }
         bitmap.setPixels(pixels, 0, SAMPLES_X, 0, 0, SAMPLES_X, SAMPLES_Y);
-        if (blur != null) blur.invalidate();
     }
 }
