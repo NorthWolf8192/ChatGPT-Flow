@@ -137,6 +137,18 @@ public final class FlowModule extends XposedModule {
                 if (isMainActivity(chain.getThisObject())) destroyRendering((Activity)chain.getThisObject());
                 return chain.proceed();
             });
+            try {
+                hook(Activity.class.getDeclaredMethod("dispatchTouchEvent",android.view.MotionEvent.class)).intercept(chain -> {
+                    if(isMainActivity(chain.getThisObject()) && glassConfigured()){
+                        android.view.MotionEvent event=(android.view.MotionEvent)chain.getArg(0);
+                        int action=event.getActionMasked();
+                        if(glass!=null && (action==0 || action==1 || action==2 || action==3)){
+                            glass.liquidTouch(event.getRawX(),event.getRawY(),action);
+                        }
+                    }
+                    return chain.proceed();
+                });
+            }catch(Throwable error){logOnce("Liquid glass touch feedback unavailable",error);}
             installLifecycleRecovery(loader);
             log(4, TAG, "ChatGPT Flow " + BuildInfo.VERSION + " initialized for ChatGPT build " + symbols.build + " (API 102).");
         } catch (Throwable error) {
@@ -186,6 +198,7 @@ public final class FlowModule extends XposedModule {
     }
 
     private void pauseRendering(){
+        if(glass!=null)glass.pauseLiquid();
         renderSession.pause();scheduled=false;handler.removeCallbacks(tick);imeWindow.restore();
     }
 
@@ -416,7 +429,7 @@ public final class FlowModule extends XposedModule {
     }
     private void schedule() {
         if (renderSession.isResumed() && settings.enabled && glassStrength() > 0 && versionOk && !scheduled && (!nodes.isEmpty() || (glassFrameActive() && glass!=null && glass.hasActiveSurfaces()))) {
-            scheduled = true; handler.postDelayed(tick, backgroundTheme().frameDelayMillis());
+            scheduled = true; handler.postDelayed(tick, glass!=null && glass.liquidAnimating()?16L:backgroundTheme().frameDelayMillis());
         }
     }
     private final Runnable tick = new Runnable() {
@@ -531,6 +544,7 @@ public final class FlowModule extends XposedModule {
         try{return node!=null && nodeAttached.getBoolean(nodeOwner.get(node));}
         catch(Throwable ignored){return false;}
     }
+    Activity glassActivity(){return activity.get();}
     void glassWake(){schedule();}
     BackgroundTheme backgroundTheme() { return settings.theme; }
     int glassSpeed() { return settings.speed; }

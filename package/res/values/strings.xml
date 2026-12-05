@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ChatGPT 流光背景</string>
+    <string name="app_name">ChatGPT 液态玻璃测试版</string>
     <string name="module_description">为 ChatGPT Android 提供经典流光、Miuix 原版背景主题和可调磨砂材质。需要支持 libxposed API 102 的 LSPosed。</string>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>

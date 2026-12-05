@@ -40,7 +40,7 @@ run('java',ROOT/'Compile.java','-source','8','-target','8','-encoding','UTF-8','
 run('java','--class-path',classes,ROOT/'tests/PaletteTest.java')
 run('java','--class-path',classes,ROOT/'tests/BackgroundThemeTest.java')
 with tempfile.TemporaryDirectory() as test_classes:
- package_tests=('AppearanceSettingsTest','MiuixOs3Test')
+ package_tests=('AppearanceSettingsTest','MiuixOs3Test','LiquidDragTest')
  run('java',ROOT/'Compile.java','-cp',classes,'-d',test_classes,*(ROOT/'tests'/(test+'.java') for test in package_tests))
  for test in package_tests:
   run('java','-cp',os.pathsep.join([str(classes),test_classes]),'app.chatgpt.flow.'+test)

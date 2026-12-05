@@ -85,6 +85,12 @@ final class GlassRenderer {
                 tintColor=dark?0x004b3a70:0x00dccaff;
             }
         }
+        // Small controls composite directly onto the already drawn window instead of
+        // replacing its pixels with an opaque copy of the flowing backdrop.
+        boolean clear=android.os.Build.VERSION.SDK_INT>=33 && strength>0
+                && (outline!=null || rx>0 || ry>0)
+                && rect.width()<=280*density && rect.height()<=88*density;
+        if(clear)alpha=Math.round((chromatic?42f:24f)*Palette.clamp(opacity,0,100)/100f);
         // Use backdrop coordinates so glass follows the same light as the surrounding scene.
         shape.set(rect);
         shape.offset(nodeX,nodeY);
@@ -100,10 +106,14 @@ final class GlassRenderer {
             canvas.translate(-nodeX,-nodeY);
             if(rounded)canvas.clipPath(path);
             else canvas.clipRect(shape);
-            backdrop.drawGlass(canvas,shape,viewportWidth,viewportHeight,base,strength,frameTime,speed,radius);
+            if(!clear)backdrop.drawGlass(canvas,shape,viewportWidth,viewportHeight,base,strength,frameTime,speed,radius);
             if(alpha>0){
                 tint.setColor((alpha<<24)|tintColor);
                 canvas.drawRect(shape,tint);
+            }
+            if(clear){
+                float corner=outline==null?Math.min(rx,ry):Math.min(shape.width(),shape.height())*.30f;
+                backdrop.drawLiquidRim(canvas,shape,corner,density,viewportWidth,viewportHeight,base,strength,frameTime,speed);
             }
         } finally { canvas.restoreToCount(save); }
         return true;
