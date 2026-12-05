@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
@@ -65,6 +66,13 @@ final class GlassRenderer {
                  FlowRenderer backdrop, float viewportWidth, float viewportHeight, int base,
                  int sourceColor, int speed, int strength, long frameTime, float density,
                  int blurDp, int opacity, boolean selected, Path outline) {
+        return draw(canvas,rect,rx,ry,nodeX,nodeY,backdrop,viewportWidth,viewportHeight,base,sourceColor,speed,strength,
+                frameTime,density,blurDp,opacity,selected,outline,null);
+    }
+    boolean draw(Canvas canvas, RectF rect, float rx, float ry, float nodeX, float nodeY,
+                 FlowRenderer backdrop, float viewportWidth, float viewportHeight, int base,
+                 int sourceColor, int speed, int strength, long frameTime, float density,
+                 int blurDp, int opacity, boolean selected, Path outline, Shader realScene) {
         if (!canvas.isHardwareAccelerated() || rect.isEmpty() || backdrop==null
                 || viewportWidth<=0 || viewportHeight<=0) return false;
         float radius=Math.max(0,blurDp*density);
@@ -113,7 +121,7 @@ final class GlassRenderer {
             }
             if(clear){
                 float corner=outline==null?Math.min(rx,ry):Math.min(shape.width(),shape.height())*.30f;
-                backdrop.drawLiquidRim(canvas,shape,corner,density,viewportWidth,viewportHeight,base,strength,frameTime,speed);
+                backdrop.drawLiquidRim(canvas,shape,corner,density,viewportWidth,viewportHeight,base,strength,frameTime,speed,realScene);
             }
         } finally { canvas.restoreToCount(save); }
         return true;
