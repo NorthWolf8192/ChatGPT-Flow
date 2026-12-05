@@ -47,6 +47,8 @@ final class GlassHooks {
     private float liquidDownX,liquidDownY;
     private boolean liquidHeld;
     private boolean liquidTransform;
+    private LiquidDragOverlay liquidOverlay;
+    private final LiquidSceneSample liquidSamples=new LiquidSceneSample();
     private final Map<Object,Object> tagCallbacks=new WeakHashMap<>();
     private final ArrayList<WeakReference<Object>> live=new ArrayList<>();
     private final Field nativeCanvas,nativePaint,layout,layoutOwner,modifiers,scopeDraw,scopeNode,drawParams,paramsCanvas,paramsSize;
@@ -166,30 +168,38 @@ final class GlassHooks {
             Context c=new Context();c.previous=current.get();c.node=chain.getArg(3);c.coordinator=chain.getArg(2);
             long size=(Long)chain.getArg(1);c.width=hi(size);c.height=lo(size);
             current.set(c);
-            Canvas motionCanvas=null;
-            int motionSave=0;
-            if(!liquidTransform && c.node==liquidNode.get() && module.glassConfigured()){
+            Canvas originalCanvas=null;
+            Object motionWrapper=null;
+            LiquidDragOverlay recordingOverlay=null;
+            boolean recorded=false;
+            if(!liquidTransform && c.node==liquidNode.get() && module.glassConfigured() && liquidOverlay!=null){
                 try{
                     Object wrapperArg=chain.getArg(0);
                     if(nativeCanvas.getDeclaringClass().isInstance(wrapperArg)){
-                        motionCanvas=(Canvas)nativeCanvas.get(wrapperArg);
-                        if(motionCanvas!=null){
-                            liquidDrag.step(SystemClock.uptimeMillis());
-                            motionSave=motionCanvas.save();
-                            motionCanvas.translate(liquidDrag.x,liquidDrag.y);
-                            motionCanvas.scale(liquidDrag.scale,liquidDrag.scale,c.width*.5f,c.height*.5f);
+                        originalCanvas=(Canvas)nativeCanvas.get(wrapperArg);
+                        if(originalCanvas!=null && originalCanvas.isHardwareAccelerated()){
+                            float[] screen=screenPosition(c.coordinator);
+                            Canvas recording=liquidOverlay.begin(screen[0],screen[1],c.width,c.height);
+                            recordingOverlay=liquidOverlay;
+                            nativeCanvas.set(wrapperArg,recording);
+                            motionWrapper=wrapperArg;
                             liquidTransform=true;
                         }
                     }
                 }catch(Throwable error){
-                    if(motionCanvas!=null && motionSave!=0)motionCanvas.restoreToCount(motionSave);
-                    motionCanvas=null;motionSave=0;
-                    module.glassError("Liquid control transform unavailable",error);
+                    if(recordingOverlay!=null)try{recordingOverlay.end(false);}catch(Throwable ignored){}
+                    recordingOverlay=null;motionWrapper=null;
+                    resetLiquidDrag();
+                    module.glassError("Liquid overlay recording unavailable",error);
                 }
             }
-            try{return chain.proceed();}finally{
-                if(motionCanvas!=null && motionSave!=0){
-                    motionCanvas.restoreToCount(motionSave);liquidTransform=false;
+            try{
+                Object result=chain.proceed();recorded=true;return result;
+            }finally{
+                if(motionWrapper!=null){
+                    try{nativeCanvas.set(motionWrapper,originalCanvas);recordingOverlay.end(recorded);}
+                    catch(Throwable error){resetLiquidDrag();module.glassError("Liquid overlay restore failed",error);}
+                    finally{liquidTransform=false;}
                 }
                 if(c.previous==null)current.remove();else current.set(c.previous);
             }
@@ -987,6 +997,7 @@ final class GlassHooks {
     }
     private boolean drawSurface(Context c,Canvas canvas,RectF rect,float rx,float ry,int color,boolean selected,Path outline)throws Exception{
         float density=module.glassDensity();
+        android.graphics.Shader realScene=null;
         if(android.os.Build.VERSION.SDK_INT>=33 && (c.kind==GlassPolicy.BUTTON || c.kind==GlassPolicy.PLAIN_BUTTON
                 || c.kind==GlassPolicy.VOICE || c.kind==GlassPolicy.SWITCH || c.kind==GlassPolicy.SELECTED_TAB)
                 && rect.width()>=28*density && rect.height()>=28*density
@@ -994,10 +1005,11 @@ final class GlassHooks {
                 && (rx>0 || ry>0 || outline!=null)){
             RectF hit=new RectF(rect);hit.offset(c.x,c.y);
             liquidTargets.put(c.node,hit);
+            realScene=liquidSamples.shader(c.node,hit);
         }
         return controlMaterial.draw(canvas,rect,rx,ry,c.x,c.y,backdrop,viewportWidth,viewportHeight,base,color,
                 module.glassSpeed(),module.glassStrength(),frameTime,density,module.glassBlur(),module.glassTint(),
-                selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline);
+                selected || GlassPolicy.selected(c.kind,rect.width(),rect.height(),density,color,Palette.isDark(base)),outline,realScene);
     }
     private boolean ready(int kind){return backdrop!=null && viewportWidth>0 && viewportHeight>0 && module.glassConfigured();}
     // Work mode and a cold-start drawer may be drawn before a conversation scaffold exists.
@@ -1073,6 +1085,11 @@ final class GlassHooks {
                 }
             }
             if(chosen!=null){
+                try{
+                    android.app.Activity a=module.glassActivity();
+                    if(a==null)return;
+                    liquidOverlay=new LiquidDragOverlay(a.getWindow().getDecorView(),liquidDrag);
+                }catch(Throwable error){module.glassError("Liquid window overlay unavailable",error);return;}
                 liquidNode=new WeakReference<>(chosen);
                 liquidDownX=x;liquidDownY=y;liquidHeld=true;
                 liquidDrag.press(now);LiquidGlassPreview.touch(x,y,true);
@@ -1089,12 +1106,20 @@ final class GlassHooks {
     void resetLiquidDrag(){
         Object old=liquidNode.get();
         liquidNode.clear();liquidHeld=false;liquidDrag.reset();
+        if(liquidOverlay!=null){liquidOverlay.detach();liquidOverlay=null;}
         LiquidGlassPreview.touch(0,0,false);
         if(old!=null)try{invalidate.invoke(null,old);}catch(Throwable ignored){}
     }
     void frame(long time){
         liquidDrag.step(SystemClock.uptimeMillis());
-        if(!liquidHeld && !liquidDrag.active())liquidNode.clear();
+        if(!liquidHeld && !liquidDrag.active() && liquidNode.get()!=null)resetLiquidDrag();
+        if(liquidOverlay!=null)liquidOverlay.refresh();
+        if(module.glassConfigured() && liquidOverlay==null && android.os.Build.VERSION.SDK_INT>=33){
+            for(Map.Entry<Object,RectF> entry:liquidTargets.entrySet()){
+                Object key=entry.getKey();
+                if(key!=null && module.glassNodeAttached(key))liquidSamples.request(module.glassActivity(),key,entry.getValue(),originX,originY,module.glassDensity());
+            }
+        }else if(!module.glassConfigured())liquidSamples.clear();
         frameTime=time;kinds.clear();invalidateAll();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.invalidateSelf();
     }
@@ -1105,12 +1130,13 @@ final class GlassHooks {
         for(NativePopup popup:popups.values())applyPopup(popup);
     }
     void foreground(){
+        liquidSamples.clear();
         kinds.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())if(popup.material!=null)popup.material.reset();
         changed();
     }
     void destroyed(){
-        resetLiquidDrag();liquidTargets.clear();
+        resetLiquidDrag();liquidTargets.clear();liquidSamples.clear();
         homeSceneFrame=Long.MIN_VALUE;homeSceneAttached=false;
         navigationGradients.clear();footerGradients.clear();topGradients.clear();settingsGradients.clear();sidebarGradients.clear();footerMaterials.clear();
         for(NativePopup popup:popups.values())restorePopup(popup);
