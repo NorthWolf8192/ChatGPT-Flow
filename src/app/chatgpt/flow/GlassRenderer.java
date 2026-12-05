@@ -105,6 +105,8 @@ final class GlassRenderer {
                 tint.setColor((alpha<<24)|tintColor);
                 canvas.drawRect(shape,tint);
             }
+            if(outline==null && !chromatic && rx>0 && ry>0 && strength>0)
+                backdrop.drawLiquidRim(canvas,shape,Math.min(rx,ry),density);
         } finally { canvas.restoreToCount(save); }
         return true;
     }
