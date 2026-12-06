@@ -9,6 +9,7 @@ import java.util.Map;
 /** Compose names and call signatures for supported ChatGPT builds. */
 final class ComposeSymbols {
     static final int BUILD_WITH_SHARED_GRADIENT = 2631421;
+    static final int BUILD_335 = 2633521;
     private static final Map<String, String> BUILD_2630717 = aliases(
             "g5i0 u2i0", "a1q c0q", "k771 r971", "pib0 lhb0", "akf kjf", "yjf jjf",
             "f5i0 t2i0", "b600 y400", "wjf hjf", "ec60 x960", "qwj0 guj0",
@@ -213,6 +214,35 @@ final class ComposeSymbols {
             "flowDotConversation#invoke he71#invoke", "flowDirectorySearchGradient#apply wom1#p",
             "flowDirectorySearch#compose a1n1#c", "flowElevatedStyle wz51");
 
+    private static final Map<String, String> BUILD_2633521 = aliases(
+            "g5i0 tgp0", "g5i0#C tgp0#B", "a1q p8s", "k771 soe1", "pib0 nci0",
+            "akf xfg", "yjf vfg", "f5i0 sgp0", "b600 pe60", "wjf tfg", "ec60 lmc0",
+            "qwj0 androidx.compose.ui.node.NodeCoordinator",
+            "qwj0#R androidx.compose.ui.node.NodeCoordinator#T",
+            "qwj0#e1 androidx.compose.ui.node.NodeCoordinator#j1",
+            "ol2 ly2", "ol2#s ly2#q", "ol2#o ly2#n", "ew2 w93", "sw2 ha3",
+            "y6x b200", "p550 zdb0", "vox0 up41",
+            "x3t0#c owg#D", "isv0#a knl1#e", "mut#f vhw#f",
+            "cja0#x v461#x", "o500 fe60", "bl7#F knl1#A", "kha0#a0 egq#X",
+            "androidx.compose.ui.node.LayoutNode.N1 L1", "androidx.compose.ui.node.LayoutNode.o p",
+            "qod1#f wvn1#f", "qod1#d ehp0#invoke", "xwa gbb", "ewj0 wab", "p4b bif0",
+            "t0u gow", "t0u#l gow#m", "yd01 xn71", "tpb0 zii0", "ijn0 q4t0", "j3c1 v0k1", "dt51 acd1",
+            "lqf0#J fak1#y", "grf1#e xjn1#d", "x6z0 dd61", "xx91 mic1", "zsa0 f6g0",
+            "om50 ama0", "bu00 z270", "au00 y270", "au00#W0 y270#W0", "au00#w1 y270#w1",
+            "vb6#z fp6#B", "p5y0 m951", "sz2#l tem1#d", "xa01#f yk71#f",
+            "fy91#f scb#e", "nbf1#c ntn1#a", "v0v fnw", "c1c0#o egq#i",
+            "io.sentry.compose.e io.sentry.compose.d", "nst dgw",
+            "g780#invoke ul61#invoke", "yz6#invoke s7l1#h", "wnd0 pex",
+            "flowNavigationHost#invoke h5a0#invoke", "flowNavigationFade#apply egq#I",
+            "flowNavigationBackground#compose bkm0#a", "flowNavigationBar#compose pkm0#c",
+            "flowNavigationFadeElement te60", "flowNavigationFadeNode koc", "flowNavigationFadeBuilder a6b",
+            "flowHomeContent#compose car0#x", "flowHomeKeyboard#invoke iur0#invoke",
+            "flowInputPanelHost#compose hpl1#c", "flowInputPanel#compose te#u",
+            "flowComposerFooterTag#apply iai0#g", "flowEmptyModifier qgp0", "flowConversationBottom#compose vhw#a",
+            "flowDotConversation#invoke nt71#invoke", "flowDirectorySearchGradient#apply n5n1#i",
+            "flowDirectorySearch#compose ojn1#a", "flowElevatedStyle cg61",
+            "j8b z5b", "aoj1 v0k1", "t200 e600", "ud#invoke ee60#W0");
+
     final int build;
     private final ClassLoader loader;
     private final Map<String, String> names;
@@ -224,6 +254,8 @@ final class ComposeSymbols {
     }
 
     static ComposeSymbols select(ClassLoader loader) throws ReflectiveOperationException {
+        ComposeSymbols build2633521 = new ComposeSymbols(loader, BUILD_335, BUILD_2633521);
+        if (build2633521.matches()) return build2633521;
         ComposeSymbols build2632815 = new ComposeSymbols(loader, 2632815, BUILD_2632815);
         if (build2632815.matches()) return build2632815;
         ComposeSymbols build2632129 = new ComposeSymbols(loader, 2632129, BUILD_2632129);
@@ -250,7 +282,7 @@ final class ComposeSymbols {
         if (build2630717.matches()) return build2630717;
         ComposeSymbols build2630718 = new ComposeSymbols(loader, 2630718, BUILD_2630718);
         if (build2630718.matches()) return build2630718;
-        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128, 2632129 or 2632815");
+        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128, 2632129, 2632815 or 2633521");
     }
 
     boolean usesSharedGradient() {
@@ -262,7 +294,7 @@ final class ComposeSymbols {
     }
 
     boolean uses328Signatures() {
-        return build == 2632815;
+        return build == 2632815 || build == BUILD_335;
     }
 
     boolean hasAlias(String owner, String member) {
