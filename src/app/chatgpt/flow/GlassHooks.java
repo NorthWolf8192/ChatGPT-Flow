@@ -799,7 +799,8 @@ final class GlassHooks {
                 return unit;
             });
             // Deoptimize the onDrawBehind dispatcher so cached callbacks still reach the hook.
-            module.glassDeopt(symbols.method("ud","invoke",Object.class));
+            Class<?> dispatcherArg=symbols.build==ComposeSymbols.BUILD_335 ? bridge : Object.class;
+            module.glassDeopt(symbols.method("ud","invoke",dispatcherArg));
         }catch(Throwable error){module.glassError("Scaffold inset band adapter unavailable",error);}
     }
 
