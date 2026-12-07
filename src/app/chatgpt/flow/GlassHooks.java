@@ -331,7 +331,7 @@ final class GlassHooks {
             if(tagField==null)tagField=field(e.getClass(),"tag");
             return Boolean.TRUE.equals(args[0]) || "MainTabBarHost".equals(tagField.get(e));
         });
-        Method draw=node.getDeclaredMethod("W0",symbols.type("pib0"));draw.setAccessible(true);
+        Method draw=symbols.method("flowNavigationFadeNode","W0",symbols.type("pib0"));draw.setAccessible(true);
         Method content=symbols.type("pib0").getDeclaredMethod("a");content.setAccessible(true);
         module.glassHook(draw,chain->{
             Object drawNode=chain.getThisObject();
@@ -799,7 +799,7 @@ final class GlassHooks {
                 return unit;
             });
             // Deoptimize the onDrawBehind dispatcher so cached callbacks still reach the hook.
-            Class<?> dispatcherArg=symbols.build==ComposeSymbols.BUILD_335 ? bridge : Object.class;
+            Class<?> dispatcherArg=symbols.uses335Signatures() ? bridge : Object.class;
             module.glassDeopt(symbols.method("ud","invoke",dispatcherArg));
         }catch(Throwable error){module.glassError("Scaffold inset band adapter unavailable",error);}
     }
