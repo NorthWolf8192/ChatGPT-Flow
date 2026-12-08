@@ -2,8 +2,10 @@ package app.chatgpt.flow;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
@@ -16,9 +18,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /** Settings navigation and preference bindings. */
-public final class MainActivity extends Activity {
+public final class SettingsActivity extends Activity {
     private static final String CHATGPT = "com.openai.chatgpt";
     private static final String PROJECT = "https://github.com/NorthWolf8192/ChatGPT-Flow";
+    private static final String LAUNCHER_ALIAS = "app.chatgpt.flow.MainActivity";
 
     private enum Page {
         HOME("流光背景"), THEMES("背景主题"), GLASS("磨砂材质"), EDGES("边缘与键盘"), ABOUT("关于");
@@ -128,6 +131,8 @@ public final class MainActivity extends Activity {
         ui.link(styles, "边缘与键盘", "滚动渐隐和键盘背板", () -> navigate(Page.EDGES));
         ui.section(parent, "模块");
         LinearLayout module = ui.group(parent);
+        launcherIconToggle(module);
+        ui.divider(module);
         ui.link(module, "关于", BuildInfo.VERSION, () -> navigate(Page.ABOUT));
         ui.gap(parent, 16);
         ui.action(parent, "打开 ChatGPT", this::launchChatGPT);
@@ -247,6 +252,26 @@ public final class MainActivity extends Activity {
         ui.toggle(group, title, detail, prefs.getBoolean(key, fallback), value -> {
             prefs.edit().putBoolean(key, value).apply();
             changed();
+        });
+    }
+
+    private void launcherIconToggle(LinearLayout group) {
+        PackageManager packages = getPackageManager();
+        ComponentName launcher = new ComponentName(this, LAUNCHER_ALIAS);
+        int state = packages.getComponentEnabledSetting(launcher);
+        boolean hidden = state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                && state != PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        ui.toggle(group, "隐藏桌面图标", "隐藏后可从 LSPosed 的模块列表打开设置", hidden, hide -> {
+            try {
+                packages.setComponentEnabledSetting(launcher,
+                        hide ? PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                                : PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                        PackageManager.DONT_KILL_APP);
+            } catch (IllegalArgumentException | SecurityException error) {
+                Toast.makeText(this, "无法更改桌面图标状态", Toast.LENGTH_SHORT).show();
+                rememberPosition();
+                render(0);
+            }
         });
     }
 
