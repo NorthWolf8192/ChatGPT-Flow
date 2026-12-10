@@ -296,8 +296,10 @@ final class GlassHooks {
 
     private void installNavigationHostHooks(Class<?> modifier)throws Exception{
         if(!symbols.hasAlias("flowNavigationHost","invoke"))return;
-        scope(symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class),
-                buildingNavigationHost,true);
+        Method host = symbols.uses342Signatures()
+                ? symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class,Object.class)
+                : symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class);
+        scope(host,buildingNavigationHost,true);
         Method fade=symbols.method("flowNavigationFade","apply",modifier,long.class,symbols.type("p550"));
         fade.setAccessible(true);
         Class<?> element=symbols.type("flowNavigationFadeElement"),node=symbols.type("flowNavigationFadeNode");
@@ -532,9 +534,14 @@ final class GlassHooks {
                 return result;
             });
             module.glassDeopt(searchGradient);
-            Method search=symbols.method("flowDirectorySearch","compose",String.class,String.class,
-                    symbols.type("kotlin.jvm.functions.Function0"),scroll,modifier,modifier,modifier,
-                    symbols.type("flowElevatedStyle"),boolean.class,composer,int.class,int.class);
+            Class<?> action=symbols.type("kotlin.jvm.functions.Function0");
+            Class<?> style=symbols.type("flowElevatedStyle");
+            Method search=symbols.uses342Signatures()
+                    ? symbols.method("flowDirectorySearch","compose",String.class,String.class,
+                            action,scroll,modifier,modifier,modifier,style,boolean.class,
+                            symbols.type("kotlin.jvm.functions.Function2"),composer,int.class,int.class)
+                    : symbols.method("flowDirectorySearch","compose",String.class,String.class,
+                            action,scroll,modifier,modifier,modifier,style,boolean.class,composer,int.class,int.class);
             module.glassDeopt(search);
         }
         Class<?> function0=symbols.type("kotlin.jvm.functions.Function0");
