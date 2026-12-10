@@ -212,6 +212,16 @@ public final class FlowModule extends XposedModule {
     private void installImeScrimHooks(Class<?> modifier) {
         try {
             Class<?> composer = symbols.type("a1q");
+            if (symbols.uses342Signatures()) {
+                // This overload draws the attachment scrim with a fixed theme alpha.
+                Method overlay = symbols.method("qod1", "f", modifier, composer, int.class);
+                overlay.setAccessible(true);
+                hook(overlay).intercept(chain -> imeCompatActive() ? null : chain.proceed());
+                for (Method caller : symbols.methodOwner("qod1", "d").getDeclaredMethods()) {
+                    if (caller.getName().equals(symbols.methodName("qod1", "d"))) deoptimize(caller);
+                }
+                return;
+            }
             boolean sharedGradient = symbols.usesSharedGradient();
             Method overlay = sharedGradient
                     ? symbols.method("qod1", "f", float.class, int.class, composer, modifier)
