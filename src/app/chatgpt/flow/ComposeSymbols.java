@@ -12,6 +12,7 @@ final class ComposeSymbols {
     private static final int BUILD_3517 = 2633517;
     private static final int BUILD_3521 = 2633521;
     private static final int BUILD_4214 = 2634214;
+    private static final int BUILD_4222 = 2634222;
     private static final Map<String, String> BUILD_2630717 = aliases(
             "g5i0 u2i0", "a1q c0q", "k771 r971", "pib0 lhb0", "akf kjf", "yjf jjf",
             "f5i0 t2i0", "b600 y400", "wjf hjf", "ec60 x960", "qwj0 guj0",
@@ -303,6 +304,36 @@ final class ComposeSymbols {
             "flowDirectorySearch#compose wvm1#a", "flowElevatedStyle ao51",
             "j8b h3b", "aoj1 smj1", "t200 kby", "ud#invoke omc#W0");
 
+    private static final Map<String, String> BUILD_2634222 = aliases(
+            "g5i0 y3o0", "g5i0#C y3o0#A", "a1q baq", "k771 p7e1", "pib0 otg0",
+            "akf yhg", "yjf xhg", "f5i0 x3o0", "b600 vp40", "wjf vhg", "ec60 i0b0",
+            "qwj0 androidx.compose.ui.node.NodeCoordinator",
+            "qwj0#R androidx.compose.ui.node.NodeCoordinator#S",
+            "qwj0#e1 androidx.compose.ui.node.NodeCoordinator#j1",
+            "ol2 vz2", "ol2#s vz2#q", "ol2#o vz2#n", "ew2 ka3", "sw2 xa3",
+            "y6x t8y", "p550 ar90", "vox0 zx31",
+            "x3t0#c esw#J", "isv0#a wq80#d", "mut#f alu#g",
+            "cja0#x kgf1#y", "o500 jp40", "bl7#F zvf0#H", "kha0#a0 ktl0#W",
+            "androidx.compose.ui.node.LayoutNode.o p",
+            "qod1#f zfn1#p", "qod1#d n4o0#invoke",
+            "t0u asu", "t0u#l asu#n", "yd01 nx61", "tpb0 a0h0", "ijn0 kur0", "j3c1 slj1",
+            "dt51 rtc1", "lqf0#J z8l1#z", "grf1#e a5n1#d", "x6z0 cm51", "xx91 qzb1",
+            "zsa0 boe0", "om50 ly80", "bu00 oe50", "au00 ne50", "au00#W0 ne50#V0",
+            "vb6#z br6#B", "p5y0 ci41",
+            "xa01#f iu61#f", "fy91#f mwj0#f", "nbf1#c fcn1#e", "v0v pqu", "c1c0#o ktl0#m",
+            "io.sentry.compose.e io.sentry.compose.d", "nst mju",
+            "g780#invoke tz11#invoke", "yz6#invoke zsk1#h", "wnd0 o6b",
+            "flowNavigationHost#invoke d5l0#invoke", "flowNavigationFade#apply ktl0#N",
+            "flowNavigationBackground#compose g5l0#a", "flowNavigationBar#compose t5l0#a",
+            "flowNavigationFadeElement zp40", "flowNavigationFadeNode kmc", "flowNavigationFadeNode#W0 kmc#V0",
+            "flowNavigationFadeBuilder x3b",
+            "flowHomeContent#compose c3n1#y", "flowHomeKeyboard#invoke qhq0#invoke",
+            "flowInputPanelHost#compose jin1#b", "flowInputPanel#compose vk1#s",
+            "flowComposerFooterTag#apply ygg0#g", "flowEmptyModifier v3o0", "flowConversationBottom#compose alu#a",
+            "flowDotConversation#invoke m371#invoke", "flowDirectorySearchGradient#apply yrm1#k",
+            "flowDirectorySearch#compose tum1#c", "flowElevatedStyle cp51",
+            "j8b w3b", "aoj1 slj1", "t200 ucy", "ud#invoke kmc#V0");
+
     final int build;
     private final ClassLoader loader;
     private final Map<String, String> names;
@@ -314,6 +345,8 @@ final class ComposeSymbols {
     }
 
     static ComposeSymbols select(ClassLoader loader) throws ReflectiveOperationException {
+        ComposeSymbols build2634222 = new ComposeSymbols(loader, BUILD_4222, BUILD_2634222);
+        if (build2634222.matches()) return build2634222;
         ComposeSymbols build2634214 = new ComposeSymbols(loader, BUILD_4214, BUILD_2634214);
         if (build2634214.matches()) return build2634214;
         ComposeSymbols build2633521 = new ComposeSymbols(loader, BUILD_3521, BUILD_2633521);
@@ -346,7 +379,7 @@ final class ComposeSymbols {
         if (build2630717.matches()) return build2630717;
         ComposeSymbols build2630718 = new ComposeSymbols(loader, 2630718, BUILD_2630718);
         if (build2630718.matches()) return build2630718;
-        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128, 2632129, 2632815, 2633517, 2633521 or 2634214");
+        throw new ClassNotFoundException("No Compose mapping matched builds 2630709, 2630717, 2630718, 2631421, 2631424, 2631428, 2631431, 2631432, 2632100, 2632116, 2632128, 2632129, 2632815, 2633517, 2633521, 2634214 or 2634222");
     }
 
     boolean usesSharedGradient() {
@@ -366,7 +399,7 @@ final class ComposeSymbols {
     }
 
     boolean uses342Signatures() {
-        return build == BUILD_4214;
+        return build == BUILD_4214 || build == BUILD_4222;
     }
 
     boolean hasAlias(String owner, String member) {
