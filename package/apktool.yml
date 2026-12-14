@@ -1,5 +1,5 @@
 version: 2.12.1
-apkFileName: ChatGPT流光背景_1.0.52.apk
+apkFileName: ChatGPT流光背景_1.0.53.apk
 usesFramework:
   ids:
   - 1
@@ -9,8 +9,8 @@ sdkInfo:
 packageInfo:
   forcedPackageId: 127
 versionInfo:
-  versionCode: 53
-  versionName: 1.0.52
+  versionCode: 54
+  versionName: 1.0.53
 doNotCompress:
 - arsc
 - dex
