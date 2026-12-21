@@ -301,6 +301,7 @@ final class GlassHooks {
         scope(host,buildingNavigationHost,true);
         boolean callbackFactory=symbols.uses349Signatures();
         Class<?> builder=symbols.type("flowNavigationFadeBuilder");
+        Field variant=symbols.hasNavigationFadeBuilderVariant()?field(builder,"a"):null;
         Method fade=callbackFactory
                 ? symbols.method("flowNavigationFade","apply",modifier,function1)
                 : symbols.method("flowNavigationFade","apply",modifier,long.class,symbols.type("p550"));
@@ -314,7 +315,7 @@ final class GlassHooks {
         module.glassHook(fade,chain->{
             Object result=chain.proceed();
             if(Boolean.TRUE.equals(buildingNavigationHost.get())
-                    && (!callbackFactory || builder.isInstance(chain.getArg(1)))){
+                    && (!callbackFactory || isNavigationFadeBuilder(chain.getArg(1),builder,variant))){
                 java.util.Set<Object> before=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 java.util.Set<Object> after=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 fold.invoke(chain.getArg(0),before,collect);fold.invoke(result,after,collect);
@@ -328,7 +329,7 @@ final class GlassHooks {
         module.glassHook(element.getDeclaredMethod("update",symbols.type("f5i0")),chain->{
             navigationGradients.bind(chain.getThisObject(),chain.getArg(0));return chain.proceed();
         });
-        Field callback=field(node,"r"),variant=callbackFactory?null:field(builder,"a");
+        Field callback=field(node,"r");
         Object inspectHost=Proxy.newProxyInstance(loader,new Class<?>[]{symbols.type("kotlin.jvm.functions.Function2")},(proxy,m,args)->{
             if(m.getDeclaringClass()==Object.class)return objectMethod(proxy,m,args);
             Object e=args[1];
@@ -343,8 +344,7 @@ final class GlassHooks {
             boolean registered=navigationGradients.owns(drawNode),exact=false;
             if(module.glassCollecting()){
                 Object originalCallback=callback.get(drawNode);
-                boolean nativeBand=originalCallback!=null && originalCallback.getClass()==builder
-                        && (variant==null || variant.getByte(originalCallback)==0);
+                boolean nativeBand=isNavigationFadeBuilder(originalCallback,builder,variant);
                 if(nativeBand){
                     Object cursor=layout.get(nodeCoordinator.invoke(null,drawNode,4));
                     for(int i=0;i<32 && cursor!=null;i++){
@@ -377,6 +377,11 @@ final class GlassHooks {
             if(m.getName().equals("invoke"))module.glassDeopt(m);
         for(Method m:symbols.methodOwner("flowNavigationBackground","compose").getDeclaredMethods())
             if(m.getName().equals(symbols.methodName("flowNavigationBackground","compose")))module.glassDeopt(m);
+    }
+
+    private static boolean isNavigationFadeBuilder(Object callback,Class<?> builder,Field variant)
+            throws IllegalAccessException{
+        return builder.isInstance(callback) && (variant==null || variant.getByte(callback)==0);
     }
 
     private void installFooterGradientOwnership(Class<?> modifier,Class<?> function2)throws Exception{
