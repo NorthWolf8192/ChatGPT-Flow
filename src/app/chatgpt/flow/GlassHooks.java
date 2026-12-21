@@ -82,7 +82,6 @@ final class GlassHooks {
         Class<?> wrapper=symbols.type("ol2");
         Class<?> paint=symbols.type("ew2");
         Class<?> coordinator=symbols.type("qwj0");
-        Class<?> layoutNode=symbols.type("androidx.compose.ui.node.LayoutNode");
         function1=symbols.type("kotlin.jvm.functions.Function1");
         Class<?> function2=symbols.type("kotlin.jvm.functions.Function2");
         unit=symbols.type("k771").getField("a").get(null);
@@ -90,7 +89,7 @@ final class GlassHooks {
         paintBlendMode=Paint.class.getMethod("getBlendMode");
         layout=field(coordinator,"u"); modifiers=symbols.field("androidx.compose.ui.node.LayoutNode","N1");
         layoutOwner=symbols.field("androidx.compose.ui.node.LayoutNode","o");
-        parent=layoutNode.getDeclaredMethod("F"); parent.setAccessible(true);
+        parent=symbols.method("androidx.compose.ui.node.LayoutNode","F"); parent.setAccessible(true);
         position=symbols.method("qwj0","R",long.class);position.setAccessible(true);
         nodeCoordinator=symbols.method("kha0","a0",symbols.type("y6x"),int.class);
         nodeCoordinator.setAccessible(true);
@@ -300,7 +299,11 @@ final class GlassHooks {
                 ? symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class,Object.class)
                 : symbols.method("flowNavigationHost","invoke",Object.class,Object.class,Object.class);
         scope(host,buildingNavigationHost,true);
-        Method fade=symbols.method("flowNavigationFade","apply",modifier,long.class,symbols.type("p550"));
+        boolean callbackFactory=symbols.uses349Signatures();
+        Class<?> builder=symbols.type("flowNavigationFadeBuilder");
+        Method fade=callbackFactory
+                ? symbols.method("flowNavigationFade","apply",modifier,function1)
+                : symbols.method("flowNavigationFade","apply",modifier,long.class,symbols.type("p550"));
         fade.setAccessible(true);
         Class<?> element=symbols.type("flowNavigationFadeElement"),node=symbols.type("flowNavigationFadeNode");
         Object collect=Proxy.newProxyInstance(loader,new Class<?>[]{symbols.type("kotlin.jvm.functions.Function2")},(proxy,m,args)->{
@@ -310,7 +313,8 @@ final class GlassHooks {
         });
         module.glassHook(fade,chain->{
             Object result=chain.proceed();
-            if(Boolean.TRUE.equals(buildingNavigationHost.get())){
+            if(Boolean.TRUE.equals(buildingNavigationHost.get())
+                    && (!callbackFactory || builder.isInstance(chain.getArg(1)))){
                 java.util.Set<Object> before=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 java.util.Set<Object> after=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
                 fold.invoke(chain.getArg(0),before,collect);fold.invoke(result,after,collect);
@@ -324,8 +328,7 @@ final class GlassHooks {
         module.glassHook(element.getDeclaredMethod("update",symbols.type("f5i0")),chain->{
             navigationGradients.bind(chain.getThisObject(),chain.getArg(0));return chain.proceed();
         });
-        Class<?> builder=symbols.type("flowNavigationFadeBuilder");
-        Field callback=field(node,"r"),variant=field(builder,"a");
+        Field callback=field(node,"r"),variant=callbackFactory?null:field(builder,"a");
         Object inspectHost=Proxy.newProxyInstance(loader,new Class<?>[]{symbols.type("kotlin.jvm.functions.Function2")},(proxy,m,args)->{
             if(m.getDeclaringClass()==Object.class)return objectMethod(proxy,m,args);
             Object e=args[1];
@@ -341,7 +344,7 @@ final class GlassHooks {
             if(module.glassCollecting()){
                 Object originalCallback=callback.get(drawNode);
                 boolean nativeBand=originalCallback!=null && originalCallback.getClass()==builder
-                        && variant.getByte(originalCallback)==0;
+                        && (variant==null || variant.getByte(originalCallback)==0);
                 if(nativeBand){
                     Object cursor=layout.get(nodeCoordinator.invoke(null,drawNode,4));
                     for(int i=0;i<32 && cursor!=null;i++){
@@ -511,10 +514,16 @@ final class GlassHooks {
                                                 Object collectSettings,Object collectSidebar)throws Exception{
         Class<?> composer=symbols.type("a1q");
         Class<?> scroll=symbols.type("vox0");
+        boolean updatedGradients=symbols.uses349Signatures();
+        Class<?> lookupScroll=updatedGradients?symbols.type("flowScrollState"):scroll;
+        Class<?> edgeType=updatedGradients?symbols.type("flowGradientDirection"):int.class;
         if(symbols.uses328Signatures()){
             // The navigation scrim can be composed outside the conversation scaffold,
             // including on the new home page and while the keyboard is transitioning.
-            scope(symbols.method("nbf1","c",int.class,composer,modifier,scroll),buildingConversationFooter,true);
+            Method navigationScrim=updatedGradients
+                    ? symbols.method("nbf1","c",int.class,composer,lookupScroll,modifier)
+                    : symbols.method("nbf1","c",int.class,composer,modifier,scroll);
+            scope(navigationScrim,buildingConversationFooter,true);
             // These callers compose their own bottom surfaces outside the chat scaffold.
             Method dot=symbols.method("flowDotConversation","invoke",Object.class,Object.class);
             scope(dot,buildingDotComposer,true);
@@ -538,8 +547,9 @@ final class GlassHooks {
             Class<?> style=symbols.type("flowElevatedStyle");
             Method search=symbols.uses342Signatures()
                     ? symbols.method("flowDirectorySearch","compose",String.class,String.class,
-                            action,scroll,modifier,modifier,modifier,style,boolean.class,
-                            symbols.type("kotlin.jvm.functions.Function2"),composer,int.class,int.class)
+                            action,lookupScroll,modifier,modifier,modifier,style,boolean.class,
+                            symbols.type(updatedGradients?"flowComposableLambda":"kotlin.jvm.functions.Function2"),
+                            composer,int.class,int.class)
                     : symbols.method("flowDirectorySearch","compose",String.class,String.class,
                             action,scroll,modifier,modifier,modifier,style,boolean.class,composer,int.class,int.class);
             module.glassDeopt(search);
@@ -555,7 +565,7 @@ final class GlassHooks {
         scope(sidebarHeader,buildingSidebarEdge,1);
         scope(symbols.method("v0v","invoke",Object.class,Object.class),buildingSidebarEdge,2);
         Method settingsSearch = symbols.uses321Signatures()
-                ? symbols.method("grf1","e",symbols.type("x6z0"),symbols.type("xx91"),scroll,
+                ? symbols.method("grf1","e",symbols.type("x6z0"),symbols.type("xx91"),lookupScroll,
                         symbols.type("zsa0"),symbols.type("om50"),function1,function0,modifier,composer,int.class)
                 : symbols.method("grf1","e",symbols.type("x6z0"),scroll,symbols.type("zsa0"),
                         symbols.type("om50"),function1,function0,modifier,composer,int.class);
@@ -576,11 +586,11 @@ final class GlassHooks {
                         buildingSettingsHeader,true);
             }
         }
-        Method gradient=symbols.method("lqf0","J",modifier,scroll,int.class,long.class,boolean.class,composer,int.class);
+        Method gradient=symbols.method("lqf0","J",modifier,scroll,edgeType,long.class,boolean.class,composer,int.class);
         gradient.setAccessible(true);
         module.glassHook(gradient,chain->{
             Object result=chain.proceed();
-            int edge=(Integer)chain.getArg(2);
+            int edge=gradientEdge(chain.getArg(2));
             Object collector=null;
             if(edge==2 && (Boolean.TRUE.equals(buildingConversationFooter.get())
                     || Boolean.TRUE.equals(buildingDotComposer.get())))collector=collect;
@@ -700,6 +710,11 @@ final class GlassHooks {
         });
     }
 
+    private static int gradientEdge(Object direction){
+        // Newer Compose builds encode the same two edges as a zero-based enum.
+        return direction instanceof Enum<?>?((Enum<?>)direction).ordinal()+1:(Integer)direction;
+    }
+
     private void installComposerFadeHook(Class<?> bridge)throws Exception{
         Method content=bridge.getDeclaredMethod("a");content.setAccessible(true);
         Class<?> fadeType=symbols.type("au00");
@@ -725,7 +740,7 @@ final class GlassHooks {
             boolean settings=settingsGradients.owns(node) || c!=null && inSettingsScope(c);
             boolean sidebar=sidebarGradients.owns(node);
             boolean top=topOwner && (settings || module.glassBottomScrimActive());
-            int edge=direction.getInt(node);
+            int edge=gradientEdge(direction.get(node));
             boolean tabEdge=false;
             if(modern && collecting && c!=null && (edge==1 || edge==2)){
                 try{
@@ -788,6 +803,10 @@ final class GlassHooks {
             Field window=field(painter,"a"),navigation=field(painter,"b"),applied=field(painter,"c"),band=field(painter,"d");
             Method bottom=insets.getMethod("c",symbols.type("t200"));
             bottom.setAccessible(true);
+            Method navigationValue=symbols.uses349Signatures()
+                    ?symbols.method("flowInsetNavigation","value"):null;
+            Field navigationBottom=navigationValue==null?null:field(navigationValue.getReturnType(),"d");
+            if(navigationValue!=null)navigationValue.setAccessible(true);
             Method draw=painter.getDeclaredMethod("invoke",Object.class);
             draw.setAccessible(true);
             module.glassHook(draw,chain->{
@@ -796,9 +815,11 @@ final class GlassHooks {
                 try{
                     Object brush=chain.getThisObject();
                     Context c=drawContext(scopeNode.get(scope),scope);
+                    Object navigationInsets=navigation.get(brush);
+                    int navBottom=navigationValue==null?(Integer)bottom.invoke(navigationInsets,scope)
+                            :navigationBottom.getInt(navigationValue.invoke(navigationInsets));
                     int offset=(Integer)bottom.invoke(applied.get(brush),scope)
-                            -(Integer)bottom.invoke(window.get(brush),scope)
-                            -(Integer)bottom.invoke(navigation.get(brush),scope);
+                            -(Integer)bottom.invoke(window.get(brush),scope)-navBottom;
                     FooterFrostedGeometry geometry=FooterFrostedGeometry.insetBand(c.height,band.getFloat(brush),
                             module.glassDensity(),offset);
                     if(module.footerFrostedConfigured())drawFrostedEdge(c,scope,c.width,geometry);
