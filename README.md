@@ -13,7 +13,7 @@
 - 聊天页、侧栏和设置页上下滚动阴影可替换为渐入磨砂。
 - 可选键盘黑色遮罩兼容，默认关闭。
 - 后台暂停动画，回到前台恢复。
-- 模块 App 提供实时预览、深浅色界面和带进退场动画的独立设置页。
+- 模块 App 使用 COUI 的悬浮底栏，分为背景、磨砂、兼容和模块四页。界面跟随系统深浅色，背景与磨砂可实时预览。
 
 ## 兼容性
 
@@ -34,7 +34,7 @@
 3. 安装或升级后打开一次模块 App，调整外观参数并同步到 LSPosed。
 4. 强行停止 ChatGPT，再重新打开。
 
-可在模块 App 首页的「模块」分组开启「隐藏桌面图标」。要恢复图标，在 LSPosed 的模块列表打开「ChatGPT 流光背景」的设置，再关闭该开关。
+可在模块 App 的「模块」页开启「隐藏桌面图标」。要恢复图标，在 LSPosed 的模块列表打开「ChatGPT 流光背景」的设置，再关闭该开关。
 
 ### 从主题测试版升级
 
@@ -68,7 +68,13 @@
 
 ## 构建
 
-准备 Java 17、Python 3 和网络。
+准备 Java 17、Python 3 和 Android SDK。设置 `ANDROID_HOME`，安装 Android 17 SDK 平台与构建工具：
+
+```bash
+sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+```
+
+首次构建通过 Gradle Wrapper 下载 Gradle 与 COUI 依赖。
 
 ```sh
 python3 build.py --unsigned
@@ -82,7 +88,7 @@ python3 build.py --debug
 python3 build.py
 ```
 
-构建脚本下载固定版本的 Android 编译存根、libxposed API、D8、apktool 和签名工具，运行颜色、材质策略、生命周期与几何测试。
+构建脚本运行颜色、材质策略、生命周期与几何测试，通过 Gradle 编译和打包，并核对 APK 内的 LSPosed 加载元数据。
 APK 的 `assets/module-source.zip` 附带当前模块源码。源码包不含签名密钥、密码或原版 ChatGPT APK。
 
 GitHub Actions 为 PR 和 `main` 构建调试 APK。`main` 上的新模块版本通过构建后，工作流使用仓库 Actions Secrets `FLOW_KEYSTORE_BASE64` 和 `FLOW_KEYSTORE_PASSWORD` 签名，校验发布证书，并发布 APK 和 `SHA256SUMS`。密钥别名可通过 Actions 变量 `FLOW_KEY_ALIAS` 指定，默认值为 `chatgptflow`。
@@ -93,7 +99,7 @@ GitHub Actions 为 PR 和 `main` 构建调试 APK。`main` 上的新模块版本
 
 ## 致谢与许可
 
-模块设置界面的布局风格参考 [OShin](https://github.com/suqi8/OShin)，使用独立编写的原生 View 实现。
-感谢 libxposed、LSPosed、apktool、R8 与 uber-apk-signer。
+模块设置界面采用 [COUI](https://github.com/suqi8/coui) 的组件，遵循 [Apache License 2.0](docs/miuix-background-LICENSE.txt)。
+感谢 compose-coui-ui、libxposed、LSPosed、R8 与 uber-apk-signer。
 
 模块源码采用 [MIT License](LICENSE)。移植的 Miuix 背景代码与 libxposed Service 采用 Apache 2.0，见 [Miuix 来源与修改](docs/miuix-background.md) 和 [libxposed Service](https://github.com/libxposed/service/tree/102.0.0)。本项目由 NorthWolf8192 维护，与 OpenAI 无关联。

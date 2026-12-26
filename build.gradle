@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application' version '9.3.1'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.4.10'
+}
+
+def apkMetadata = file('package/apktool.yml').text
+def apkVersion = (apkMetadata =~ /(?m)^\s*versionName:\s*(\S+)/)[0][1]
+def apkVersionCode = (apkMetadata =~ /(?m)^\s*versionCode:\s*(\d+)/)[0][1].toInteger()
+
+android {
+    namespace = 'app.chatgpt.flow'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'io.github.northwolf8192.chatgptflow'
+        minSdk = 32
+        targetSdk = 34
+        versionCode = apkVersionCode
+        versionName = apkVersion
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'package/AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['package/res']
+            resources.srcDirs = ['package/unknown']
+            assets.srcDirs = ['package/assets']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'io.github.libxposed:service:102.0.0'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'io.github.suqi8.coui.kmp:coui-ui:2.3.0'
+    implementation 'io.github.suqi8.coui.kmp:coui-preference:2.3.0'
+}
