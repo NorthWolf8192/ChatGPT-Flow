@@ -230,14 +230,14 @@ class SettingsActivity : ComponentActivity() {
             item { Slider("模糊半径", "glass_blur", 22, 0..60, " dp") }
             item { Slider("材质底色浓度", "glass_tint", 38, 0..100, "%") }
         }
+        PreferenceCategory("滚动边缘")
+        PreferenceCard {
+            item { Toggle("原阴影区域磨砂", "沿用上述半径和底色浓度", "footer_frosted", true) }
+        }
     }
 
     @Composable
     private fun Compatibility() {
-        PreferenceCategory("边缘材质")
-        PreferenceCard {
-            item { Toggle("原阴影区域磨砂", "滚动边缘沿用磨砂设置中的半径和底色浓度", "footer_frosted", true) }
-        }
         PreferenceCategory("键盘")
         PreferenceCard {
             item { Toggle("移除键盘黑色遮罩", "适用于支持透明效果的键盘，开启后重新展开键盘", "ime_compat", false) }
