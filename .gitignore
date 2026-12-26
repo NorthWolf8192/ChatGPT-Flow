@@ -12,3 +12,7 @@ package/classes*.dex
 *.idsig
 .env
 __pycache__/
+.gradle/
+.kotlin/
+build/
+local.properties
