@@ -178,7 +178,7 @@ class SettingsActivity : ComponentActivity() {
             item {
                 SwitchPreference(
                     checked = launcherHidden,
-                    onCheckedChange = ::setLauncherHidden,
+                    onCheckedChange = ::updateLauncherHidden,
                     title = "隐藏桌面图标",
                     summary = "隐藏后可从 LSPosed 的模块列表打开设置",
                 )
@@ -338,7 +338,7 @@ class SettingsActivity : ComponentActivity() {
             else -> true
         }
 
-    private fun setLauncherHidden(hidden: Boolean) {
+    private fun updateLauncherHidden(hidden: Boolean) {
         try {
             val state = if (hidden) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                 else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
