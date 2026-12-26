@@ -19,12 +19,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,11 +45,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.suqi8.coui.kmp.basic.BasicComponent
@@ -56,7 +57,9 @@ import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.CardListGroupScope
-import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBar
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarItem
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarScrim
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TopAppBar
@@ -71,8 +74,11 @@ import io.github.suqi8.coui.kmp.theme.lightColorScheme
 import kotlin.math.roundToInt
 
 class SettingsActivity : ComponentActivity() {
-    private enum class Page(val title: String) {
-        HOME("流光背景"), THEMES("背景主题"), GLASS("磨砂材质"), EDGES("边缘与键盘"), ABOUT("关于"),
+    private enum class Page(val label: String, val title: String, val icon: Int) {
+        BACKGROUND("背景", "流光背景", R.drawable.ic_nav_background),
+        GLASS("磨砂", "磨砂材质", R.drawable.ic_nav_glass),
+        COMPATIBILITY("兼容", "兼容设置", R.drawable.ic_nav_compatibility),
+        MODULE("模块", "模块管理", R.drawable.ic_nav_module),
     }
 
     private lateinit var prefs: SharedPreferences
@@ -99,103 +105,88 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable
     private fun Settings(dark: Boolean) {
-        var page by rememberSaveable { mutableStateOf(Page.HOME) }
+        var page by rememberSaveable { mutableStateOf(Page.BACKGROUND) }
         val pages = rememberSaveableStateHolder()
-        BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = {
-                val direction = if (targetState == Page.HOME) SlideDirection.Right else SlideDirection.Left
-                (slideIntoContainer(direction, tween(230)) + fadeIn(tween(190))) togetherWith
-                    (slideOutOfContainer(direction, tween(230)) + fadeOut(tween(190)))
+        val behavior = key(page) { COUIScrollBehavior() }
+        BackHandler(enabled = page != Page.BACKGROUND) { page = Page.BACKGROUND }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
+            topBar = { TopAppBar(title = page.title, scrollBehavior = behavior) },
+            bottomBar = {
+                FloatingNavigationBar(materialEffect = true) {
+                    for (tab in Page.entries) {
+                        key(tab) {
+                            FloatingNavigationBarItem(
+                                selected = page == tab,
+                                onClick = { page = tab },
+                                icon = ImageVector.vectorResource(tab.icon),
+                                label = tab.label,
+                            )
+                        }
+                    }
+                }
             },
-            label = "Settings navigation",
-        ) { screen ->
-            pages.SaveableStateProvider(screen.name) {
-                val behavior = COUIScrollBehavior()
-                Scaffold(
-                    modifier = Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
-                    topBar = {
-                        TopAppBar(
-                            title = screen.title,
-                            scrollBehavior = behavior,
-                            navigationIcon = {
-                                if (screen != Page.HOME) BackButton { page = Page.HOME }
-                            },
-                        )
+        ) { insets ->
+            val layoutDirection = LocalLayoutDirection.current
+            val gutter = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = insets.calculateBottomPadding() + 16.dp,
+            )
+            val viewportInsets = PaddingValues(
+                start = insets.calculateStartPadding(layoutDirection),
+                top = insets.calculateTopPadding(),
+                end = insets.calculateEndPadding(layoutDirection),
+            )
+            Box(Modifier.fillMaxSize().padding(viewportInsets).consumeWindowInsets(viewportInsets)) {
+                AnimatedContent(
+                    targetState = page,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        val direction = if (targetState.ordinal > initialState.ordinal) {
+                            SlideDirection.Start
+                        } else {
+                            SlideDirection.End
+                        }
+                        (slideIntoContainer(direction, tween(230)) + fadeIn(tween(190))) togetherWith
+                            (slideOutOfContainer(direction, tween(230)) + fadeOut(tween(190)))
                     },
-                ) { insets ->
-                    Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
-                        Column(
-                            Modifier.align(Alignment.TopCenter).widthIn(max = 660.dp).fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                        ) {
-                            when (screen) {
-                                Page.HOME -> Home(dark, navigate = { page = it })
-                                Page.THEMES -> Themes(dark)
-                                Page.GLASS -> Glass(dark)
-                                Page.EDGES -> Edges()
-                                Page.ABOUT -> About()
+                    label = "Settings tabs",
+                ) { screen ->
+                    pages.SaveableStateProvider(screen.name) {
+                        Box(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier.align(Alignment.TopCenter).widthIn(max = 660.dp).fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()).padding(gutter),
+                            ) {
+                                when (screen) {
+                                    Page.BACKGROUND -> Background(dark)
+                                    Page.GLASS -> Glass(dark)
+                                    Page.COMPATIBILITY -> Compatibility()
+                                    Page.MODULE -> Module()
+                                }
                             }
                         }
                     }
                 }
+                FloatingNavigationBarScrim(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    color = COUITheme.colorScheme.backgroundWithCard,
+                )
             }
         }
     }
 
     @Composable
-    private fun BackButton(onClick: () -> Unit) {
-        val ink = COUITheme.colorScheme.labelPrimary
-        IconButton(onClick, modifier = Modifier.semantics { contentDescription = "返回" }) {
-            Canvas(Modifier.size(24.dp)) {
-                val stroke = 2.dp.toPx()
-                val tip = Offset(size.width * .26f, center.y)
-                drawLine(ink, tip, Offset(size.width * .78f, center.y), stroke, StrokeCap.Round)
-                drawLine(ink, tip, Offset(size.width * .48f, size.height * .28f), stroke, StrokeCap.Round)
-                drawLine(ink, tip, Offset(size.width * .48f, size.height * .72f), stroke, StrokeCap.Round)
-            }
-        }
-    }
-
-    @Composable
-    private fun Home(dark: Boolean, navigate: (Page) -> Unit) {
+    private fun Background(dark: Boolean) {
         val theme = currentTheme()
-        Preview(dark, 181)
+        val supportsMiuix = Build.VERSION.SDK_INT >= 33
+        Preview(dark, 196)
         Spacer(Modifier.height(12.dp))
         PreferenceCard {
             item { Toggle("启用背景", "在 ChatGPT 中显示选定主题", "enabled", true) }
         }
-        PreferenceCategory("外观设置")
-        PreferenceCard {
-            item { ArrowPreference("背景主题", summary = theme.title, onClick = { navigate(Page.THEMES) }) }
-            item { ArrowPreference("磨砂材质", summary = "控件、输入框与侧栏", onClick = { navigate(Page.GLASS) }) }
-            item { ArrowPreference("边缘与键盘", summary = "滚动渐隐和键盘背板", onClick = { navigate(Page.EDGES) }) }
-        }
-        PreferenceCategory("模块")
-        PreferenceCard {
-            item {
-                SwitchPreference(
-                    checked = launcherHidden,
-                    onCheckedChange = ::updateLauncherHidden,
-                    title = "隐藏桌面图标",
-                    summary = "隐藏后可从 LSPosed 的模块列表打开设置",
-                )
-            }
-            item { ArrowPreference("关于", summary = BuildInfo.VERSION, onClick = { navigate(Page.ABOUT) }) }
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = ::launchChatGPT, modifier = Modifier.fillMaxWidth()) {
-            Text("打开 ChatGPT")
-        }
-    }
-
-    @Composable
-    private fun Themes(dark: Boolean) {
-        val theme = currentTheme()
-        val supportsMiuix = Build.VERSION.SDK_INT >= 33
-        Preview(dark, 210)
         PreferenceCategory("选择背景")
         PreferenceCard {
             item {
@@ -242,7 +233,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Edges() {
+    private fun Compatibility() {
         PreferenceCategory("边缘材质")
         PreferenceCard {
             item { Toggle("原阴影区域磨砂", "滚动边缘沿用磨砂设置中的半径和底色浓度", "footer_frosted", true) }
@@ -251,15 +242,32 @@ class SettingsActivity : ComponentActivity() {
         PreferenceCard {
             item { Toggle("移除键盘黑色遮罩", "适用于支持透明效果的键盘，开启后重新展开键盘", "ime_compat", false) }
         }
+        PreferenceCategory("版本兼容")
+        PreferenceCard {
+            item { ProjectLink("支持的 ChatGPT 构建", null, "$PROJECT#兼容性") }
+        }
     }
 
     @Composable
-    private fun About() {
-        PreferenceCategory("ChatGPT Flow")
+    private fun Module() {
+        Button(onClick = ::launchChatGPT, modifier = Modifier.fillMaxWidth()) {
+            Text("打开 ChatGPT")
+        }
+        PreferenceCategory("桌面入口")
         PreferenceCard {
-            item { ProjectLink("作者", "NorthWolf8192", "https://github.com/NorthWolf8192") }
+            item {
+                SwitchPreference(
+                    checked = launcherHidden,
+                    onCheckedChange = ::updateLauncherHidden,
+                    title = "隐藏桌面图标",
+                    summary = "隐藏后可从 LSPosed 的模块列表打开设置",
+                )
+            }
+        }
+        PreferenceCategory("关于")
+        PreferenceCard {
             item { BasicComponent(title = "模块版本", summary = BuildInfo.VERSION) }
-            item { ProjectLink("支持的 ChatGPT 构建", null, "$PROJECT#兼容性") }
+            item { ProjectLink("作者", "NorthWolf8192", "https://github.com/NorthWolf8192") }
             item { ProjectLink("GitHub 项目", null, PROJECT) }
         }
         PreferenceCategory("特别鸣谢")
